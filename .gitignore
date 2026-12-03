@@ -26,3 +26,6 @@ dist-ssr
 
 # Toute variante de .env (copies, renommages) reste locale
 .env.*
+
+# L'environnement que docs/recettes/generer-classeur.py se fabrique tout seul
+docs/recettes/.venv-classeur/

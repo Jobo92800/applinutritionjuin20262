@@ -14,12 +14,51 @@ Les règles, le vocabulaire et les listes viennent toutes de
 
 Régénérer :  python3 docs/recettes/generer-classeur.py
 """
+import os
+import sys
+import subprocess
+
+
+def _assurer_openpyxl():
+    """
+    Le script a besoin d'openpyxl, que le Python du système refuse d'installer
+    (Homebrew protège ses paquets, PEP 668). Plutôt que d'exiger qu'on le sache,
+    on se fabrique un petit environnement à côté du script, une seule fois, et
+    on s'y relance. La commande reste donc :
+
+        python3 docs/recettes/generer-classeur.py
+    """
+    try:
+        import openpyxl  # noqa: F401
+        return
+    except ImportError:
+        pass
+
+    ici = os.path.dirname(os.path.abspath(__file__))
+    venv = os.path.join(ici, '.venv-classeur')
+    py = os.path.join(venv, 'Scripts' if os.name == 'nt' else 'bin',
+                      'python.exe' if os.name == 'nt' else 'python')
+
+    if not os.path.exists(py):
+        print("openpyxl est absent : je prépare un environnement dédié, une seule fois…")
+        subprocess.check_call([sys.executable, '-m', 'venv', venv])
+        subprocess.check_call([py, '-m', 'pip', 'install', '--quiet', 'openpyxl'])
+        print('Prêt.')
+
+    # os.execv remplace le processus sans vider les tampons : sans ce flush,
+    # les messages ci-dessus se perdent dès que la sortie est redirigée.
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os.execv(py, [py] + sys.argv)
+
+
+_assurer_openpyxl()
+
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.formatting.rule import CellIsRule
 from openpyxl.utils import get_column_letter
-import os
 
 # ---------- la charte ----------
 ENCRE   = '0F4344'   # aqua-encre
