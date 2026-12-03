@@ -6,6 +6,15 @@
 > fermées sont **fermées**, une valeur inventée casse un filtre ou fait
 > disparaître un ingrédient de la liste de courses.
 
+> **Pour une personne, pas pour une IA.** Ce document demande du JSON : c'est
+> le bon format pour alimenter l'application, et le mauvais pour une
+> diététicienne. Le classeur **« Template recettes MAbeautyplus.xlsx »**, dans
+> ce même dossier, porte exactement les mêmes règles et le même vocabulaire,
+> mais sous forme de cases à remplir, de menus déroulants et d'un contrôle des
+> macros qui se calcule tout seul. C'est celui-là qu'on envoie à la
+> nutritionniste. Les deux restent en phase : si une liste change ici, elle
+> change dans `generer-classeur.py`, puis on régénère le classeur.
+
 ---
 
 ## 1. Ce qu'est une recette dans l'application
