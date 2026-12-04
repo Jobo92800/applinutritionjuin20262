@@ -5,15 +5,8 @@
 > Les 43 recettes de la version 1 sont supprimées : on repart de zéro, en s'en inspirant.
 
 > **Pour une personne, pas pour une IA.** Le classeur « Template recettes MAbeautyplus.xlsx » porte exactement les
-> mêmes règles, avec des menus déroulants et le calcul automatique sur Ciqual (table Ciqual 2025 embarquée dans
-> l'onglet `Ciqual`, 3 486 aliments : la nutrition se calcule par code Ciqual, sans jamais saisir un chiffre à la main).
->
-> **Les deux documents doivent rester en phase, et rien ne le vérifie à votre place.** Le classeur n'est plus
-> fabriqué par un script : ses menus déroulants sont inscrits dans les cellules. Changer une liste demande donc
-> trois gestes, dans le classeur : corriger le menu déroulant de la colonne concernée, corriger l'onglet `Listes`
-> (qui n'est qu'un pense-bête et ne pilote aucun menu), puis corriger la liste ici. L'ancien
-> `generer-classeur.py` est archivé dans `_archive-format-v1-2026-10/` : **ne le relancez pas**, il réécrirait le
-> classeur à l'ancien format et effacerait la table Ciqual.
+> mêmes règles, avec des menus déroulants et le calcul automatique sur Ciqual. Les deux documents restent en phase :
+> si une liste change ici, elle change dans `generer-classeur.py`, puis on régénère le classeur.
 
 > **Ce qui change pour l'application.** Ce format demande une évolution de la base `recipes` et de l'administration
 > (4 Paliers, nutrition complète, nouveaux filtres). C'est le chantier de Jonathan : voir « Recettes - ce qui reste a decider.md ».
@@ -95,7 +88,7 @@
 | `difficulty` | `facile` \| `moyen` \| `difficile`. |
 | `prepTime`, `cookTime` | Minutes, entiers. Le temps total = somme des deux. |
 | `servings` | `1`. Fournée (granola, barres) : nombre de portions, ingrédients pour la fournée, **nutrition pour UNE portion**, et une étape qui le dit. |
-| `calibrationMeal` | `Petit-déjeuner` \| `Déjeuner` \| `Collation` \| `Dîner` \| `Sans cible`. Fixe la cible des Paliers (§3). |
+| `calibrationMeal` | `Petit-déjeuner` \| `Déjeuner` \| `Collation` \| `Dîner` \| `Entrée ou dessert` \| `Sans cible`. Fixe la cible des Paliers (§3). |
 | Photo | Jamais d'URL : Jonathan la dépose depuis l'admin. |
 
 ### 2.2 Classement
@@ -155,7 +148,16 @@ Chaque ingrédient :
 
 ```json
 { "id": "1", "name": "Oeuf", "ciqualCode": "22000", "ciqualName": "Oeuf cru", "state": "cru",
-  "grams": 100, "household": "2 œufs", "aisle": "epicerie-salee", "source": "Ciqual" }
+  "grams": 100, "household": "2 œufs", "aisle": "epicerie-salee", "source": "Ciqual",
+  "partner": null }
+```
+
+Avec un produit partenaire (affiché « Curcuma en poudre (Curcuma Amoseeds) », la parenthèse est cliquable) :
+
+```json
+{ "id": "7", "name": "Curcuma en poudre", "ciqualCode": "…", "ciqualName": "…", "state": "cru",
+  "grams": 2, "household": "1 pincée", "aisle": "condiments-assaisonnements", "source": "Ciqual",
+  "partner": { "label": "Curcuma Amoseeds", "brand": "Amoseeds", "link": "[LIEN AMOSEEDS À INSÉRER]" } }
 ```
 
 - `name` : au singulier, majuscule initiale, sans espace autour, précision entre parenthèses quand elle change le
@@ -188,7 +190,8 @@ Chaque ingrédient :
 
 ### 2.4 Étapes
 
-`steps` : tableau de chaînes, communes aux 4 Paliers. **Une action par étape, phrase très courte, vouvoiement**,
+`steps` : tableau d'objets `{ "text": "", "partner": null }`, communs aux 4 Paliers. `partner` sert au matériel :
+« Mettez dans votre air fryer (Air fryer [marque]) », même forme que pour les ingrédients. **Une action par étape, phrase très courte, vouvoiement**,
 verbe d'action en tête. Pas de numérotation dans le texte (l'app numérote). Pas de quantités (elles sont dans les
 ingrédients) ; on donne les temps et les repères visuels.
 
@@ -199,10 +202,16 @@ ingrédients) ; on donne les temps et les repères visuels.
   « Source de » ou « riche en » **uniquement si le seuil du règlement 1924/2006 est atteint**, sinon formulation
   descriptive.
 - `proNote` : intérêt nutritionnel, astuce, variante ou point de goût.
-- `partnerProducts` : `[{ "brand": "Amoseeds", "product": "", "use": "", "link": "[LIEN AMOSEEDS À INSÉRER]",
-  "promo": "-10 %", "label": "Collaboration commerciale" }]`. Dès qu'un ingrédient existe chez Amoseeds, c'est le
-  produit Amoseeds qui est cité. La mention « Collaboration commerciale » avec le nom de la marque est
-  **obligatoire**. Aucun complément alimentaire (gélules, comprimés, extraits) tant que Flora n'a pas levé la règle.
+- `partnerProducts` : la liste récapitulative des marques citées dans la recette, avec code promo :
+  `[{ "brand": "Amoseeds", "promo": "-10 %", "disclosure": "Collaboration commerciale" }]`.
+
+**Liens partenaires (décision du 4 décembre 2026).** Un produit partenaire s'écrit entre parenthèses après
+l'ingrédient ou le matériel, et la parenthèse est un lien cliquable vers l'affiliation. Dès qu'un ingrédient existe
+chez Amoseeds, c'est le produit Amoseeds qui est cité. Aujourd'hui seule la marque Amoseeds est en place
+(`[LIEN AMOSEEDS À INSÉRER]`, code -10 %) ; les autres marques (matériel, épicerie) s'ajouteront quand les
+partenariats seront validés, on laisse `partner` à `null` d'ici là. Toute recette qui contient un lien affiche
+« Collaboration commerciale » avec le nom de la marque : **obligatoire**. Le produit cité ne change jamais le calcul,
+qui reste fait sur Ciqual.
 
 ### 2.6 Accès et statut
 
@@ -215,15 +224,18 @@ ingrédients) ; on donne les temps et les repères visuels.
 Convention MAbeautyplus, pas une norme. Répartition de la journée : petit-déjeuner 30 %, déjeuner 35 %,
 collation 10 %, dîner 25 %. Tolérance par recette : ±10 %.
 
-| Palier | Journée | Petit-déjeuner | Déjeuner | Collation | Dîner |
-|---|---|---|---|---|---|
-| P1 | 1 500 | 450 | 520 | 150 | 380 |
-| P2 | 1 800 | 540 | 630 | 180 | 450 |
-| P3 | 2 300 | 690 | 800 | 230 | 580 |
-| P4 | 3 000 | 900 | 1 050 | 300 | 750 |
+| Palier | Journée | Petit-déjeuner | Déjeuner | Collation | Dîner | Entrée ou dessert |
+|---|---|---|---|---|---|---|
+| P1 | 1 500 | 450 | 520 | 150 | 380 | 120 |
+| P2 | 1 800 | 540 | 630 | 180 | 450 | 140 |
+| P3 | 2 300 | 690 | 800 | 230 | 580 | 180 |
+| P4 | 3 000 | 900 | 1 050 | 300 | 750 | 240 |
+
+Cibles validées par Flora le 4 décembre 2026. Une entrée ou un dessert vaut 8 % de la journée et prend la place de
+la collation.
 
 Sans collation, la journée se répartit 35 / 40 / 25 % et l'app propose un petit complément : les recettes restent
-calibrées sur ce tableau. `Sans cible` : boissons, et entrées et desserts tant que leurs cibles ne sont pas fixées.
+calibrées sur ce tableau. `Sans cible` : boissons.
 
 ---
 
@@ -302,6 +314,6 @@ Relire chaque recette comme un expert extérieur, et ne la livrer qu'une fois to
 - [ ] Quantités entières et réalisables, liste complète à chaque Palier.
 - [ ] Chaque filtre vrai pour les 4 Paliers (gluten, lactose, œuf, fruits à coque, arachide, poisson).
 - [ ] Allégations « source de » / « riche en » vérifiées sur leur seuil ; aucun thème sans allégation autorisée.
-- [ ] Mention « Collaboration commerciale » sur chaque produit partenaire ; aucun complément.
+- [ ] Produit Amoseeds cité entre parenthèses dès qu'il existe ; mention « Collaboration commerciale » présente.
 - [ ] Aucun mot interdit, aucun vocabulaire médical, aucun tiret cadratin, orthographe relue.
 - [ ] Noms d'ingrédients identiques au vocabulaire établi.

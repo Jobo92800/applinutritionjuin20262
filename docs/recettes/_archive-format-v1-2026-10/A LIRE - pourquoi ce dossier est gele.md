@@ -14,15 +14,22 @@ recette, nutrition complète calculée sur Ciqual 2025, nouveaux filtres.
 |---|---|
 | `Template recette MAbeautyplus (v1).md` | le template JSON v1 : une recette de base et 2 variantes, 4 macros, 12 rayons |
 | `Template recettes MAbeautyplus (v1).xlsx` | le classeur v1 à remplir à la main, sans table Ciqual |
-| `generer-classeur.py` | le script qui fabriquait ce classeur v1 |
+| `generer-classeur-v1-perime.py` | le script qui fabriquait ce classeur v1 |
 | `Audit des 43 recettes v1 (octobre 2026).md` | l'audit du 5 octobre 2026 et les arbitrages qu'il demandait |
 
-## Le piège : ne relancez pas `generer-classeur.py`
+## `generer-classeur-v1-perime.py` : à quoi s'attendre
 
-Ce script écrit un fichier qui s'appelle `Template recettes MAbeautyplus.xlsx`.
-Lancé depuis le dossier parent, **il écraserait le classeur v2** — et avec lui la
-table Ciqual 2025 embarquée et tout le calcul automatique. Il n'existe aucun
-script équivalent pour le classeur v2 : celui-ci se modifie à la main.
+Ce script fabrique le classeur **v1**. Le classeur en vigueur a son propre
+générateur, `generer-classeur.py`, dans le dossier parent : c'est celui-là qu'on
+relance quand une liste change.
+
+Contrairement à ce que cette note affirmait dans sa première version, le script
+v1 **ne peut pas écraser le classeur v2** : comme son successeur, il écrit à côté
+de lui-même, donc ici, dans ce dossier d'archive, quel que soit l'endroit d'où on
+le lance. Le relancer ne fait que réécrire le classeur v1 à l'identique.
+
+Il est renommé pour qu'on ne le confonde pas avec celui du dossier parent, qui
+porte le même nom d'origine.
 
 ## L'export des recettes v1, et ce qu'il dit
 
