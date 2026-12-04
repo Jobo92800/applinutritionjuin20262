@@ -24,17 +24,33 @@ Lancé depuis le dossier parent, **il écraserait le classeur v2** — et avec l
 table Ciqual 2025 embarquée et tout le calcul automatique. Il n'existe aucun
 script équivalent pour le classeur v2 : celui-ci se modifie à la main.
 
-## Ce que l'audit de v1 a laissé derrière lui
+## L'export des recettes v1, et ce qu'il dit
 
-L'audit d'octobre est clos parce que les 43 recettes sont refaites au nouveau
-format, pas parce que ses constats étaient faux. Deux d'entre eux valent d'être
-relus avant d'écrire la v2, parce que ce sont exactement les erreurs que le
-nouveau format cherche à rendre impossibles :
+`Export recettes v1 (4 decembre 2026).json` est l'export de la table `recipes`
+pris le 4 decembre 2026, avant toute suppression, pour que les recettes v2
+puissent s'en inspirer. `Les 42 recettes v1 en clair.md` est le meme contenu en
+lisible : titres, ingredients, etapes, nutrition et variantes.
 
-- **Cinq recettes étiquetées « Sans gluten » contenaient de la sauce soja**, qui
-  contient du blé. En v2, le template impose d'écrire `Tamari` et de ne cocher un
-  filtre que s'il est vrai pour les 4 Paliers.
-- **22 recettes sur 43 avaient des valeurs nutritionnelles qui ne s'additionnaient
-  pas** (plus de 5 % d'écart). En v2, plus aucun chiffre n'est saisi à la main :
-  tout est calculé par code Ciqual, et le contrôle `P×4 + G×4 + L×9 + Fibres×2`
-  est affiché en permanence.
+**42 recettes, pas 43.** La base en contenait 42 au moment de l'export (comptage
+exact confirme cote serveur). L'audit d'octobre en annoncait 43 : une recette a
+donc disparu entre les deux dates, ou le compte de l'audit etait inexact. Si ce
+point compte, il se tranche en comparant cet export a l'audit, recette par recette.
+
+## Ce que l'audit de v1 a laisse derriere lui
+
+Verifie dans l'export du 4 decembre 2026 :
+
+- **L'alerte gluten est corrigee.** Les cinq recettes concernees ne listent plus de
+  sauce soja mais `Tamari (sauce soja sans gluten)` : l'option A de l'audit a ete
+  appliquee, et leur etiquette « Sans gluten » est aujourd'hui exacte. En v2, la
+  regle est inscrite dans le template : on ecrit `Tamari`, et un filtre ne se coche
+  que s'il est vrai pour les 4 Paliers.
+- **Les valeurs nutritionnelles, elles, n'ont pas ete reprises.** Sur les 113 jeux de
+  valeurs que contient l'export (42 recettes et leurs variantes), **22 ne
+  s'additionnent pas** a plus de 5 % pres : exactement le chiffre de l'audit. Elles
+  ont ete saisies a la main. C'est la raison d'etre du format v2, ou plus aucun
+  chiffre ne se saisit : tout se calcule par code Ciqual, et le controle
+  `P×4 + G×4 + L×9 + Fibres×2` reste affiche en permanence.
+
+Autrement dit : **ne recopiez pas les chiffres de ces recettes.** Les titres, les
+ingredients, les etapes et les idees, oui. Les valeurs nutritionnelles, jamais.
