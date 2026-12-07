@@ -88,16 +88,25 @@ export interface EtapeRecette {
 export type FormatRecette = 'v1' | 'v2';
 export type StatutRecette = 'brouillon' | 'calculée' | 'validée Flora' | 'publiée';
 
+/*
+  Le bloc de filtres d'une recette.
+
+  Tout y est facultatif depuis qu'on renseigne les recettes v1 : on y connaît
+  la saison et le mode de cuisson, pas le budget ni l'aptitude au batch
+  cooking. Une clé absente veut dire « on ne sait pas », ce qui n'est pas la
+  même chose que `false` ou que la chaîne vide — et les écrans doivent
+  pouvoir faire la différence pour le dire à la cliente.
+*/
 export interface FiltresRecette {
-  exclusions: string[];
+  exclusions?: string[];
   /** Calculé sur le temps total : Express, 30 min, Plus de 30 min. */
-  time: string;
-  budget: string;
-  batchCooking: boolean;
-  takeAway: boolean;
-  seasons: string[];
-  cookingModes: string[];
-  themes: string[];
+  time?: string;
+  budget?: string;
+  batchCooking?: boolean;
+  takeAway?: boolean;
+  seasons?: string[];
+  cookingModes?: string[];
+  themes?: string[];
 }
 
 export interface BioPortraitRecette {

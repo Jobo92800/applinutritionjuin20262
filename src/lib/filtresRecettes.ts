@@ -100,6 +100,9 @@ export function trancheDeTemps(recette: Recipe): string {
 const sansAccent = (s: string) =>
   s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
+export const SAISONS = ["Toute l'année", 'Printemps', 'Été', 'Automne', 'Hiver'];
+const TOUTE_ANNEE = SAISONS[0];
+
 /** Ce que porte une recette pour une dimension donnée. Vide = elle ne dit rien. */
 export function valeurs(recette: Recipe, dimension: Dimension): string[] {
   const f = recette.filters;
@@ -108,7 +111,22 @@ export function valeurs(recette: Recipe, dimension: Dimension): string[] {
       return recette.categories || (recette.category ? [recette.category] : []);
     case 'preferences': return recette.dietaryPreferences || [];
     case 'temps': return [trancheDeTemps(recette)];
-    case 'saisons': return f?.seasons || [];
+    case 'saisons': {
+      /*
+        « Toute l'année » vaut pour chacune des quatre saisons.
+
+        Sans cette ligne, cocher « Hiver » écarterait les recettes marquées
+        « Toute l'année » — alors que ce sont précisément celles qu'on peut
+        faire en hiver. Onze des vingt-deux recettes v2 sont dans ce cas :
+        le filtre en cachait la moitié.
+
+        La règle vaut aussi pour les compteurs, puisqu'ils lisent la même
+        fonction. Un compteur qui annoncerait autre chose que ce que le
+        filtre donne serait pire que pas de compteur du tout.
+      */
+      const portees = f?.seasons || [];
+      return portees.includes(TOUTE_ANNEE) ? [...SAISONS] : portees;
+    }
     case 'cuissons': return f?.cookingModes || [];
     case 'themes': return f?.themes || [];
     case 'budgets': return f?.budget ? [f.budget] : [];
@@ -306,9 +324,21 @@ export function muettes(recettes: Recipe[], criteres: Criteres, favoris: string[
   const sansLesV2: Criteres = { ...criteres, batchCooking: false, aEmporter: false };
   for (const d of V2_SEULEMENT) sansLesV2[d] = [];
 
+  /*
+    Un bloc `filters` partiel ne vaut pas réponse.
+
+    On renseigne la saison et la cuisson des recettes v1 sans connaître leur
+    budget ni leur aptitude au batch cooking : le bloc existe alors, mais la
+    clé manque. Tester la présence du bloc ferait croire que la recette a
+    répondu « non » là où elle n'a rien dit.
+  */
+  const muette = (r: Recipe, quoi: 'batchCooking' | 'takeAway') =>
+    typeof r.filters?.[quoi] !== 'boolean';
+
   return recettes.filter(r =>
     correspond(r, sansLesV2, favoris) &&
     (dimensionsActives.some(d => valeurs(r, d).length === 0) ||
-     (interrupteurs && !r.filters)),
+     (criteres.batchCooking && muette(r, 'batchCooking')) ||
+     (criteres.aEmporter && muette(r, 'takeAway'))),
   ).length;
 }

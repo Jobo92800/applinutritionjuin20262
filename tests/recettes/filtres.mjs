@@ -38,6 +38,13 @@ const v1 = (sur) => {
   return r;
 };
 
+/* Une v1 à qui on a renseigné saison et cuisson, mais pas le budget ni le batch. */
+const v1Complete = (sur) => {
+  const r = v1(sur);
+  r.filters = { seasons: sur.saisons || [], cookingModes: sur.cuissons || [] };
+  return r;
+};
+
 const CATALOGUE = [
   v2({ id: 'a', title: 'Porridge d\'Avoine', categories: ['Petit-déjeuner'],
        prefs: ['Végétarien', 'Sans gluten'], kcal: 456, prepTime: 5, cookTime: 8,
@@ -57,6 +64,9 @@ const CATALOGUE = [
   v1({ id: 'e', title: 'Gratin Dauphinois', categories: ['Dîner'],
        prefs: ['Végétarien'], kcal: 620, prepTime: 20, cookTime: 45,
        ingredients: [{ name: 'Pomme de terre' }] }),
+  v1Complete({ id: 'f', title: 'Velouté de Poireaux', categories: ['Dîner'],
+       prefs: ['Végétarien'], kcal: 210, prepTime: 25, cookTime: 0,
+       saisons: ['Hiver'], cuissons: ['Casserole'], ingredients: [{ name: 'Poireau' }] }),
 ];
 const ids = (rs) => rs.map(r => r.id).join('');
 const FAV = ['b', 'e'];
@@ -78,15 +88,15 @@ p('le temps manquant ne fait pas planter', trancheDeTemps({}) === 'Express');
 /* --- sans critère, on ne cache rien -------------------------------------- */
 
 p('aucun filtre laisse tout passer',
-  appliquer(CATALOGUE, C(), FAV).length === 5);
+  appliquer(CATALOGUE, C(), FAV).length === 6);
 p('aucun filtre ne compte pour zéro', nombreActifs(C()) === 0);
 p('et l\'ordre d\'origine est conservé',
-  ids(appliquer(CATALOGUE, C(), FAV)) === 'abcde');
+  ids(appliquer(CATALOGUE, C(), FAV)) === 'abcdef');
 
 /* --- OU sur les moments, ET sur les régimes ------------------------------ */
 
 p('deux moments cochés élargissent (OU)',
-  ids(appliquer(CATALOGUE, C({ categories: ['Petit-déjeuner', 'Dîner'] }), FAV)) === 'ae');
+  ids(appliquer(CATALOGUE, C({ categories: ['Petit-déjeuner', 'Dîner'] }), FAV)) === 'aef');
 p('deux régimes cochés restreignent (ET)',
   ids(appliquer(CATALOGUE, C({ preferences: ['Végan', 'Sans gluten'] }), FAV)) === 'c');
 p('un régime seul garde tout ce qui le porte',
@@ -94,8 +104,27 @@ p('un régime seul garde tout ce qui le porte',
 
 /* --- le piège des recettes v1, celui qui compte -------------------------- */
 
+/*
+  « b » porte « Toute l'année » : elle doit répondre présente quelle que
+  soit la saison cochée. C'est le piège qui cachait la moitié du catalogue.
+  « d » et « e » sont des v1 sans bloc `filters` : elles ne disent rien, et
+  sont écartées.
+*/
 p('un filtre de saison écarte les v1, qui ne disent rien',
-  ids(appliquer(CATALOGUE, C({ saisons: ['Hiver'] }), FAV)) === 'a');
+  ids(appliquer(CATALOGUE, C({ saisons: ['Hiver'] }), FAV)) === 'abf',
+  ids(appliquer(CATALOGUE, C({ saisons: ['Hiver'] }), FAV)));
+p('« Toute l\'année » répond à n\'importe quelle saison',
+  ids(appliquer(CATALOGUE, C({ saisons: ['Été'] }), FAV)) === 'bc');
+p('mais cocher « Toute l\'année » ne rend que celles qui le portent',
+  ids(appliquer(CATALOGUE, C({ saisons: ["Toute l'année"] }), FAV)) === 'b');
+const parSaison = Object.fromEntries(
+  options(CATALOGUE, C(), FAV, 'saisons').map(o => [o.valeur, o.nombre]));
+p('le compteur d\'une saison inclut les « Toute l\'année », comme le filtre',
+  parSaison['Hiver'] === 3 && parSaison['Printemps'] === 1, JSON.stringify(parSaison));
+p('une v1 au bloc partiel n\'est pas muette sur la saison',
+  muettes(CATALOGUE, C({ saisons: ['Hiver'] }), FAV) === 2);
+p('mais elle reste muette sur le batch cooking, dont elle ne dit rien',
+  muettes(CATALOGUE, C({ batchCooking: true }), FAV) === 3);
 p('un filtre de temps, lui, garde les v1',
   ids(appliquer(CATALOGUE, C({ temps: ['Express'] }), FAV)) === 'acd');
 p('Plus de 30 min attrape une v1 longue',
@@ -118,16 +147,16 @@ p('plusieurs mots doivent tous être présents',
 p('deux mots sans rapport ne rendent rien',
   appliquer(CATALOGUE, C({ recherche: 'compote saumon' }), FAV).length === 0);
 p('les espaces seuls ne filtrent pas',
-  appliquer(CATALOGUE, C({ recherche: '   ' }), FAV).length === 5);
+  appliquer(CATALOGUE, C({ recherche: '   ' }), FAV).length === 6);
 
 /* --- favoris, calories, cumul -------------------------------------------- */
 
 p('les favoris seuls ne gardent que les favoris',
   ids(appliquer(CATALOGUE, C({ favorisSeuls: true }), FAV)) === 'be');
 p('le plafond de calories exclut au-dessus',
-  ids(appliquer(CATALOGUE, C({ caloriesMax: 400 }), FAV)) === 'cd');
+  ids(appliquer(CATALOGUE, C({ caloriesMax: 400 }), FAV)) === 'cdf');
 p('le plafond est inclusif à la valeur exacte',
-  ids(appliquer(CATALOGUE, C({ caloriesMax: 456 }), FAV)) === 'acd');
+  ids(appliquer(CATALOGUE, C({ caloriesMax: 456 }), FAV)) === 'acdf');
 p('les critères se cumulent',
   ids(appliquer(CATALOGUE, C({ preferences: ['Sans gluten'], temps: ['Express'],
                                caloriesMax: 460 }), FAV)) === 'acd');
@@ -137,26 +166,26 @@ p('un cumul impossible rend une liste vide, pas une erreur',
 /* --- le tri ---------------------------------------------------------------- */
 
 p('tri par calories, du plus léger au plus lourd',
-  ids(appliquer(CATALOGUE, C({ tri: 'calories' }), FAV)) === 'cdabe');
+  ids(appliquer(CATALOGUE, C({ tri: 'calories' }), FAV)) === 'cfdabe');
 /*
   Les temps totaux sont 13, 45, 5, 12 et 65 minutes : l'ordre attendu est
   c, d, a, b, e. Trier sur la seule préparation donnerait « acbde » — c'est
   ce que ce contrôle interdit.
 */
 p('tri par temps total, pas par préparation seule',
-  ids(appliquer(CATALOGUE, C({ tri: 'temps' }), FAV)) === 'cdabe');
+  ids(appliquer(CATALOGUE, C({ tri: 'temps' }), FAV)) === 'cdafbe');
 /* Compote, Gratin, Porridge, Salade César, Saumon — « Salade » avant « Saumon ». */
 p('tri alphabétique à la française',
-  ids(appliquer(CATALOGUE, C({ tri: 'alpha' }), FAV)) === 'ceadb');
+  ids(appliquer(CATALOGUE, C({ tri: 'alpha' }), FAV)) === 'ceadbf');
 p('le tri ne change pas le nombre de résultats',
-  appliquer(CATALOGUE, C({ tri: 'alpha' }), FAV).length === 5);
+  appliquer(CATALOGUE, C({ tri: 'alpha' }), FAV).length === 6);
 
 /* --- les compteurs d'options, et la règle des facettes -------------------- */
 
 const opts = (d, c = C()) => Object.fromEntries(options(CATALOGUE, c, FAV, d).map(o => [o.valeur, o.nombre]));
 
 p('sans filtre, chaque moment est compté',
-  opts('categories')['Déjeuner'] === 2 && opts('categories')['Dîner'] === 1);
+  opts('categories')['Déjeuner'] === 2 && opts('categories')['Dîner'] === 2);
 p('les options suivent l\'ordre du sens, pas de la fréquence',
   options(CATALOGUE, C(), FAV, 'categories')[0].valeur === 'Petit-déjeuner');
 
@@ -167,7 +196,7 @@ p('les options suivent l\'ordre du sens, pas de la fréquence',
 */
 const avecDejeuner = opts('categories', C({ categories: ['Déjeuner'] }));
 p('cocher un moment ne met pas les autres moments à zéro',
-  avecDejeuner['Dîner'] === 1, JSON.stringify(avecDejeuner));
+  avecDejeuner['Dîner'] === 2, JSON.stringify(avecDejeuner));
 p('mais un filtre d\'une AUTRE dimension, lui, réduit les compteurs',
   opts('categories', C({ preferences: ['Végan'] }))['Dîner'] === 0);
 p('une option qui ne mène nulle part reste listée, à zéro',
@@ -206,7 +235,7 @@ p('un filtre de temps ne rend personne muet, puisqu\'il se recalcule',
 p('on ne compte comme muettes que celles qui passent les AUTRES critères',
   muettes(CATALOGUE, C({ saisons: ['Hiver'], categories: ['Dîner'] }), FAV) === 1);
 p('batch cooking rend les v1 muettes aussi',
-  muettes(CATALOGUE, C({ batchCooking: true }), FAV) === 2);
+  muettes(CATALOGUE, C({ batchCooking: true }), FAV) === 3);
 
 /* --- résultat --------------------------------------------------------------- */
 
