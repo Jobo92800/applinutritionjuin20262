@@ -15,7 +15,7 @@ rejouables, et tous se terminent par un tableau avant/après où la colonne
 | 2 | Consignes de la semaine | Remplit ces consignes pour les étapes existantes. | oct. 2026 |
 | — | Correction recettes | 34 noms d'ingrédient avec une espace en trop (qui dédoublaient les lignes de courses), 6 noms de variante, 7 `targetCalories` faux, le Bibimbap à 178 g de glucides au lieu de 17, et la recette de test `sfdgsdfg` visible par les clientes. | 21 oct. 2026 |
 | 3 | Sauce soja vers tamari | Cinq recettes annonçaient « Sans gluten » en contenant de la sauce soja, qui est brassée avec du blé. Passe l'ingrédient au tamari et réécrit les étapes. | 22 oct. 2026 |
-| 4 | Filtres de semaine sans effet | Trois étapes portaient un filtre fait uniquement de catégories de repas : il laissait passer 41 recettes sur 43, donc ne triait rien. Les vide en gardant leur consigne. | à passer |
+| 4 | Filtres de semaine sans effet | Devait vider trois filtres qui ne triaient rien. **Passé le 7 déc. 2026 : 0 étape trouvée, 0 modifiée.** Les semaines 2, 3 et 4 portaient déjà `{}`. Aucune étape ne porte de catégories seules. Gardé pour mémoire, à ne pas repasser. | sans objet |
 | 5 | Recettes au format v2 | Ajoute à `recipes` les colonnes des 4 Paliers (nutrition complète, codes Ciqual, nouveaux filtres, statut, référence) et `profiles.palier`. N'enlève rien : les 42 recettes de la v1 continuent de s'afficher. Une recette non publiée cesse de sortir de la base. | **passé le 7 déc. 2026** |
 | 6 | Deux premières recettes v2 | Les deux recettes d'essai de Flora (velouté de potimarron, pomme poêlée). Elles entrent au statut « calculée » : invisibles pour les clientes tant que Flora ne les a pas validées. **À passer après le 5.** | à passer |
 

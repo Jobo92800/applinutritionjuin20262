@@ -17,12 +17,21 @@
 --  connaître le moment du repas, ce qu'un filtre de recettes ignore. La
 --  phrase, elle, le dit très bien.
 --
---  CE QUI A CHANGE DEPUIS (7 decembre 2026)
---  Les deux premieres recettes v2 sont une Entree et un Dessert/Collation.
---  Elles ne portent aucune des trois categories du filtre : elles sont donc
---  les SEULES que ce filtre ecarte vraiment. Un filtre cense ne rien trier
---  qui ne retient que les nouveautes hors de la liste : c'est l'inverse de
---  ce qu'on veut, et la raison de passer ce script maintenant.
+--  CE SCRIPT N'A PLUS RIEN A FAIRE (constate le 7 decembre 2026)
+--  Passe en production ce jour-la : 0 etape trouvee, 0 modifiee, les 12
+--  consignes intactes. Les 32 lignes de `podcasts` (26 pour la cure 6 mois,
+--  6 pour la cure 3 mois) ont ete relues une par une : les semaines 2, 3 et
+--  4 portent deja `{}`. L'etat decrit plus haut n'existe plus.
+--
+--  Et AUCUNE etape ne porte un filtre de categories SEULES : les trois
+--  filtres encore actifs melangent toujours categories et preference, ou
+--  categories et plafond calorique.
+--    Introduction  : {"caloriesMax": 400, "preferences": ["Sans feculent"]}
+--    Semaine 1     : {"categories": [...], "preferences": ["Sans feculent"]}
+--    Semaine 5     : {"categories": [...], "caloriesMax": 450}
+--  Ces trois-la trient pour de bon. Les vider serait une erreur.
+--
+--  Garde pour memoire. Ne pas repasser.
 --
 --  CE QUE LE SCRIPT FAIT
 --  Il vide le filtre de ces étapes-là, et **garde leur consigne**. Côté
