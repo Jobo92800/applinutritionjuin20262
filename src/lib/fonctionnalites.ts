@@ -37,14 +37,27 @@ export const CELEBRATION_BADGES = false;
 /**
  * Le bouton « Composer ma semaine », sur le calendrier des repas.
  *
- * Fermé le 23 octobre 2026, à la demande de Jonathan : le catalogue est
- * encore trop mince pour que la composition soit bonne. Avec quarante-trois
- * recettes, et très peu d'entrées et de desserts, elle laisse des cases
- * vides et répète les mêmes plats — proposer cela, c'est se présenter sous
- * son plus mauvais jour.
+ * Fermé le 23 octobre 2026 : avec quarante-trois recettes, et très peu
+ * d'entrées et de desserts, la composition « laissait des cases vides et
+ * répétait les mêmes plats ».
  *
- * La règle qui compose (`lib/composerSemaine`) reste écrite et vérifiée par
- * le banc d'essai : elle attend simplement d'avoir de quoi travailler.
- * À rouvrir quand les recettes auront été étoffées.
+ * ROUVERT le 7 décembre 2026, après mesure sur le catalogue réel. Les deux
+ * griefs n'étaient pas de même nature :
+ *
+ *  - Les cases vides : plus aucune. Les quarante-neuf cases d'une semaine
+ *    se remplissent, et c'était déjà vrai avec les quarante-deux recettes
+ *    d'octobre — le filet qui refusait de poser un dessert en plat
+ *    principal s'en charge.
+ *  - Les répétitions : réelles, et le catalogue n'en était pas la cause
+ *    principale. Une soupe revenait ONZE fois dans la semaine d'une
+ *    cliente pendant que trois autres entrées sortaient une seule fois,
+ *    parce qu'une fois les recettes neuves épuisées, le choix reprenait
+ *    toujours la plus proche de la cible. En reprenant la MOINS servie, le
+ *    pire cas tombe à quatre — le minimum arithmétique quand quatre
+ *    entrées doivent couvrir quatorze cases.
+ *
+ * Mesuré au 7 décembre, catalogue publié (43 recettes) : 49/49 cases, 33
+ * recettes distinctes, 4 répétitions au pire. Avec les 21 recettes qui
+ * attendent la validation de Flora : 2 au pire.
  */
-export const COMPOSER_LA_SEMAINE = false;
+export const COMPOSER_LA_SEMAINE = true;

@@ -384,6 +384,57 @@ p('pas de second rappel dans la semaine', bilan.rappelees === 0);
   p('composer : faute de recette de la bonne catégorie, la case reste vide',
     prop.length === 0, JSON.stringify(prop));
 
+  /* ---- la rotation quand il y a moins de recettes que de cases ---- */
+
+  /*
+    Le cas qui tenait « Composer ma semaine » fermé. Quatorze cases d'entrée
+    dans une semaine, quatre entrées au catalogue : il FAUT resservir. Ce qui
+    comptait, c'est comment.
+
+    Avant, le choix retombait sur l'ensemble des candidates et reprenait la
+    plus proche de la cible — la même à chaque fois. Mesuré sur le catalogue
+    réel, une soupe revenait onze fois dans la semaine d'une cliente pendant
+    que trois autres entrées sortaient une seule fois.
+
+    Maintenant on reprend parmi les MOINS servies. Avec quatre entrées pour
+    quatorze cases, le minimum arithmétique est quatre répétitions
+    (14 ÷ 4 = 3,5) : c'est ce qu'on doit obtenir, pas onze.
+  */
+  const quatreEntrees = [
+    R('e1', ['Entrée'], [], 100),
+    R('e2', ['Entrée'], [], 110),
+    R('e3', ['Entrée'], [], 120),
+    R('e4', ['Entrée'], [], 130),
+  ];
+  const quatorzeCases = [...Array(14)].map((_, i) =>
+    creneau(`2026-10-${String(5 + (i % 7)).padStart(2, '0')}`, i < 7 ? 'déjeuner' : 'dîner', 'entree', 'Entrée'));
+
+  const rotation = composerLaSemaine({
+    creneaux: quatorzeCases, recettes: quatreEntrees, caloriesJournee: 2000,
+  });
+  const comptes = {};
+  for (const x of rotation) comptes[x.recetteId] = (comptes[x.recetteId] || 0) + 1;
+  const parus = Object.keys(comptes).length;
+  const leplus = Math.max(...Object.values(comptes));
+
+  p('composer : les quatorze cases sont remplies',
+    rotation.length === 14, String(rotation.length));
+  p('composer : les quatre entrées paraissent toutes, aucune n\'est oubliée',
+    parus === 4, JSON.stringify(comptes));
+  p('composer : aucune ne revient plus que le minimum arithmétique',
+    leplus === 4, JSON.stringify(comptes));
+
+  /*
+    Ce qu'une cliente a déjà posé compte comme un tour de service. Sinon la
+    composition lui remettrait d'abord ce qu'elle vient de choisir.
+  */
+  const avecDeja = composerLaSemaine({
+    creneaux: [creneau('2026-10-05', 'déjeuner', 'entree', 'Entrée')],
+    recettes: quatreEntrees, caloriesJournee: 2000, dejaServies: ['e1'],
+  });
+  p('composer : une recette déjà posée par la cliente passe son tour',
+    avecDeja[0]?.recetteId !== 'e1', JSON.stringify(avecDeja));
+
   // Un dessert ne peut plus tomber en plat, même si c'est la seule recette.
   prop = composerLaSemaine({
     creneaux: [creneau('2026-10-05', 'dîner', 'plat', 'Dîner', 'Plat principal')],

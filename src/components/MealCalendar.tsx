@@ -502,12 +502,18 @@ export default function MealCalendar() {
         </div>
       </div>
 
-      {/* Composer la semaine en un geste — en sommeil, voir lib/fonctionnalites */}
+      {/* Composer la semaine en un geste — interrupteur dans lib/fonctionnalites */}
       {COMPOSER_LA_SEMAINE && <div className="flex flex-col sm:flex-row sm:items-center gap-3">
         <button
           onClick={composerMaSemaine}
           disabled={composition === 'encours'}
-          className="bouton-second w-full sm:w-auto disabled:opacity-60"
+          /*
+            `shrink-0` et `whitespace-nowrap` : sans eux, le paragraphe
+            d'explication posé à côté comprime le bouton jusqu'à couper
+            « Composer ma semaine » en deux lignes. Invisible tant que le
+            bouton était en sommeil.
+          */
+          className="bouton-second w-full shrink-0 whitespace-nowrap sm:w-auto disabled:opacity-60"
         >
           {composition === 'encours' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />}
           <span>Composer ma semaine</span>

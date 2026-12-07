@@ -170,6 +170,11 @@ Tous vérifiés en production sur Mon Parcours. Ne pas les redécouvrir.
 - **Le banc d'essai simule Supabase, il ne le remplace pas.** Il a laissé
   passer les deux bugs Storage ci-dessus parce que son serveur factice ignore
   le corps des requêtes. Toute nouvelle route Storage se vérifie en vrai.
+- **Quand il faut resservir une recette, prendre la MOINS servie.** Quatorze
+  cases d'entrée par semaine pour quatre entrées au catalogue : reprendre « la
+  plus proche de la cible » ramenait onze fois la même soupe pendant que les
+  trois autres sortaient une fois. C'est ce qui faisait croire que le
+  catalogue était trop mince, et qui tenait « Composer ma semaine » fermé.
 - **Les quantités de la liste de courses s'arrondissent, même sans multiplier.**
   Trois cuillerées de 0,1 l additionnées donnent `0.30000000000000004`, que la
   cliente lisait tel quel. L'arrondi au centième est dans `listeDeCourses`.
@@ -201,7 +206,7 @@ npm install                 # une fois
 npm run dev                 # Vite sur le port 5173 (occupé par la V2 ? → --port 5174)
 npm run build               # tsc --noEmit + vite build : le minimum avant un commit
 npm run lint
-npm run test:parcours       # 212 contrôles des fonctions du parcours, sur une base simulée
+npm run test:parcours       # 216 contrôles des fonctions du parcours, sur une base simulée
 npm run test:recettes       #  47 contrôles du Palier et de la nutrition héritée
 npm run test:images         #  14 contrôles du rapprochement photo ↔ référence
 npm run test:filtres        #  57 contrôles du filtrage et du comptage à facettes

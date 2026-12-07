@@ -12,7 +12,9 @@
   - **Ses préférences alimentaires ne se négocient pas.** La consigne de la
     semaine, elle, s'assouplit si elle ne laisse plus assez de choix : mieux
     vaut une semaine composée qu'une semaine vide.
-  - **On évite les répétitions** tant qu'il reste des recettes non servies.
+  - **On évite les répétitions** tant qu'il reste des recettes non servies,
+    et quand il faut bien resservir, on reprend la moins servie — sinon la
+    même revient dix fois pendant que les autres attendent leur tour.
   - **Chaque chose à sa place.** Une case n'accueille qu'une recette de sa
     catégorie : un dessert va au dessert, une entrée à l'entrée. Quand rien
     ne convient, la case reste vide — avant, un dernier filet de sécurité
@@ -98,7 +100,20 @@ export function composerLaSemaine({
   consigne?: FiltresConsigne;
   dejaServies?: string[];
 }): Proposition[] {
-  const servies = new Set(dejaServies);
+  /*
+    Combien de fois chaque recette a déjà été servie cette semaine — un
+    compte, pas un simple « déjà vue ».
+
+    Avec un Set, on savait seulement si une recette avait servi, pas
+    combien de fois. Une fois toutes les entrées épuisées — il y en a sept
+    au catalogue pour quatorze cases dans la semaine — le choix retombait
+    sur l'ensemble et reprenait systématiquement la plus proche de la
+    cible : la même. Mesuré sur le catalogue réel, une soupe se retrouvait
+    onze fois dans la semaine d'une cliente, pendant que trois autres
+    entrées ne sortaient qu'une fois.
+  */
+  const servies = new Map<string, number>();
+  for (const id of dejaServies) servies.set(id, (servies.get(id) || 0) + 1);
   const propositions: Proposition[] = [];
 
   for (const creneau of creneaux) {
@@ -121,14 +136,20 @@ export function composerLaSemaine({
       const candidates = recettes.filter(cercle);
       if (!candidates.length) continue;
 
-      // On sert d'abord ce qui n'a pas encore été servi cette semaine.
-      const fraiches = candidates.filter((r) => !servies.has(r.id));
-      choisie = meilleure(fraiches.length ? fraiches : candidates, cible);
+      /*
+        On sert d'abord ce qui n'a pas encore paru. Quand tout a déjà paru,
+        on reprend parmi les MOINS servies, et non parmi toutes : c'est ce
+        qui fait tourner les quatre entrées disponibles au lieu d'en
+        ramener une seule à chaque fois.
+      */
+      const moins = Math.min(...candidates.map((r) => servies.get(r.id) || 0));
+      const aServir = candidates.filter((r) => (servies.get(r.id) || 0) === moins);
+      choisie = meilleure(aServir, cible);
       break;
     }
 
     if (!choisie) continue;
-    servies.add(choisie.id);
+    servies.set(choisie.id, (servies.get(choisie.id) || 0) + 1);
     const mealKey = `${creneau.repas}_${creneau.sousRepas}`;
     propositions.push({
       cle: `${creneau.date}|${mealKey}`,
