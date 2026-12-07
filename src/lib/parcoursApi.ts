@@ -7,6 +7,7 @@
 */
 import { supabase } from './supabase';
 import type { FiltresRecettes } from './consigneRecettes';
+import type { Palier } from './palier';
 
 export class ParcoursApiError extends Error {
   code: string;
@@ -96,6 +97,23 @@ export interface ClienteParcours {
   total: number;
   appareils: number;
   appareilsMax: number;
+  /** Le Palier fixé en centre. `null` : aucun, l'application le déduit. */
+  palier: Palier | null;
+  /*
+    De quoi recalculer le Palier déduit, avec la même fonction que
+    l'application cliente.
+
+    L'écran pourrait afficher « aucun Palier » et s'arrêter là. Mais la
+    cliente, elle, en reçoit toujours un : sans ces quatre champs,
+    l'administratrice ne saurait pas lequel, et ne pourrait pas juger s'il
+    faut en poser un autre.
+  */
+  profilNutrition: {
+    gender: string | null;
+    age: string | null;
+    activityLevel: string | null;
+    metabolism: string | null;
+  };
 }
 
 export const adminParcoursApi = {
@@ -104,7 +122,11 @@ export const adminParcoursApi = {
     appeler<{ cliente: { id: string }; invitation: { envoye: boolean; motDePasseDefini?: boolean }; existante?: boolean }>(
       'admin-parcours', { action: 'creer', ...c }
     ),
-  modifier: (id: string, champs: { statut?: 'actif' | 'suspendu'; cure?: Cure; reinitialiserAppareils?: boolean }) =>
+  modifier: (
+    id: string,
+    /* `palier: null` retire le Palier posé : la cliente repasse sur le déduit. */
+    champs: { statut?: 'actif' | 'suspendu'; cure?: Cure; reinitialiserAppareils?: boolean; palier?: Palier | null },
+  ) =>
     appeler<object>('admin-parcours', { action: 'modifier', id, ...champs }),
   validerEtape: (id: string) => appeler<{ numero: number }>('admin-parcours', { action: 'valider-etape', id }),
   renvoyerInvitation: (id: string) => appeler<object>('admin-parcours', { action: 'renvoyer-invitation', id }),

@@ -16,6 +16,9 @@ import {
   palierLePlusProche, palierDeLaCliente,
   contenuDuPalier, nutritionHeritee, ingredientsHerites,
 } from '../../src/lib/palier.ts';
+import {
+  caloriesJournalieres, palierDeduit, palierDuProfil, profilRenseigne,
+} from '../../src/lib/palierDuProfil.ts';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -47,6 +50,70 @@ p('le Palier fixé en centre l\'emporte', palierDeLaCliente('P4', 1500) === 'P4'
 p('un Palier vide se déduit des besoins', palierDeLaCliente(null, 2300) === 'P3');
 p('un Palier inconnu est ignoré', palierDeLaCliente('P9', 2300) === 'P3');
 p('un Palier vide ET pas de besoins', palierDeLaCliente(undefined, 0) === PALIER_PAR_DEFAUT);
+
+/* --- 1 bis. le Palier depuis le profil de la cliente -------------------- */
+
+/*
+  Ce qui se joue ici : deux écrans lisent ce module, et ils doivent répondre
+  la même chose. L'écran des recettes choisit les grammages avec, et la fiche
+  d'administration annonce à l'administratrice le Palier que la cliente
+  reçoit. Un désaccord entre les deux ne se verrait pas — ils ne sont jamais
+  ouverts ensemble.
+*/
+const PROFIL_COURANT = { gender: 'femme', age: '31-70', activityLevel: 'moderee', metabolism: 'normal' };
+
+p('un profil vide retombe sur le profil le plus courant',
+  caloriesJournalieres(null) === caloriesJournalieres(PROFIL_COURANT),
+  `${caloriesJournalieres(null)} contre ${caloriesJournalieres(PROFIL_COURANT)}`);
+
+/*
+  Le repli donne P1, PAS `PALIER_PAR_DEFAUT` (P2). Écart mesuré, pas voulu :
+  le profil de repli vaut 1 650 kcal, à égale distance de 1 500 et de 1 800,
+  et la règle « à égalité, le plus léger » tranche pour P1.
+
+  Ce contrôle fixe ce que le code FAIT, pour qu'un changement se voie. Il ne
+  dit pas que c'est juste : une cliente sans questionnaire et sans Palier
+  posé en centre reçoit aujourd'hui les grammages de 1 500 kcal. Arbitrage
+  attendu de Flora. Si elle tranche pour 1 800, c'est ce contrôle qui dira
+  que le changement a bien porté.
+*/
+p('le repli donne P1 — 1 650 kcal, à égalité, le plus léger gagne',
+  palierDeduit(null) === 'P1' && caloriesJournalieres(null) === 1650,
+  `${palierDeduit(null)} à ${caloriesJournalieres(null)} kcal`);
+
+p('et ce P1 n\'est pas PALIER_PAR_DEFAUT : les deux chemins divergent',
+  PALIER_PAR_DEFAUT === 'P2' && palierDeduit(null) !== PALIER_PAR_DEFAUT);
+
+p('un champ manquant ne fait pas tomber le calcul',
+  palierDeduit({ gender: 'homme' }) !== undefined);
+
+p('le Palier posé en centre passe devant le déduit',
+  palierDuProfil('P4', PROFIL_COURANT) === 'P4'
+  && palierDeduit(PROFIL_COURANT) !== 'P4');
+
+p('un Palier posé qui n\'existe pas est ignoré, pas obéi',
+  palierDuProfil('P9', PROFIL_COURANT) === palierDeduit(PROFIL_COURANT));
+
+p('null et chaîne vide valent « aucun Palier posé »',
+  palierDuProfil(null, PROFIL_COURANT) === palierDeduit(PROFIL_COURANT)
+  && palierDuProfil('', PROFIL_COURANT) === palierDeduit(PROFIL_COURANT));
+
+p('un profil complet est reconnu comme renseigné',
+  profilRenseigne(PROFIL_COURANT) === true);
+
+p('un profil incomplet ne l\'est pas — l\'écran doit pouvoir le dire',
+  profilRenseigne({ gender: 'femme', age: '31-70' }) === false
+  && profilRenseigne(null) === false);
+
+/*
+  Un homme actif a besoin de plus qu'une femme sédentaire, et son Palier doit
+  suivre. Un module qui rendrait le même Palier pour tout le monde passerait
+  tous les contrôles ci-dessus sans rien calculer.
+*/
+const leger = palierDeduit({ gender: 'femme', age: '71+', activityLevel: 'faible', metabolism: 'ralentissement' });
+const lourd = palierDeduit({ gender: 'homme', age: '18-30', activityLevel: 'elevee', metabolism: 'normal' });
+p('le profil le plus léger et le plus lourd ne tombent pas au même Palier',
+  CALORIES_DU_PALIER[leger] < CALORIES_DU_PALIER[lourd], `${leger} contre ${lourd}`);
 
 /* --- 2. la projection sur un Palier ------------------------------------- */
 

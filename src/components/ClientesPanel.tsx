@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { UserPlus, Loader2, AlertCircle, CheckCircle, Smartphone, Pause, Play, RotateCcw, Mail, ChevronRight, Download } from 'lucide-react';
 import { adminParcoursApi, ClienteParcours, Cure, ParcoursApiError } from '../lib/parcoursApi';
+import { PALIERS, CALORIES_DU_PALIER, type Palier } from '../lib/palier';
+import { palierDeduit, profilRenseigne } from '../lib/palierDuProfil';
 
 /*
   Onglet Clientes de l'administration : qui a accès au parcours audio, avec
@@ -23,6 +25,7 @@ const MESSAGES: Record<string, string> = {
   'creation-refusee': 'Supabase a refusé la création du compte.',
   'invitation-refusee': "L'invitation n'a pas pu être envoyée.",
   'code-invalide': "Vous n'êtes pas autorisé à faire cette action.",
+  'palier-inconnu': 'Palier inconnu : seuls P1 à P4 existent.',
   'import-non-configure': "L'import n'est pas configuré : il manque MON_PARCOURS_EXPORT_CODE côté Netlify.",
   'export-refuse': "Mon Parcours a refusé l'export : vérifiez EXPORT_CODE des deux côtés.",
 };
@@ -228,6 +231,7 @@ export default function ClientesPanel() {
                     <span className="font-medium text-gray-800">{c.prenom}</span>
                     <span className="text-xs px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 whitespace-nowrap">{c.cureNom}</span>
                     {suspendue && <span className="text-xs px-2 py-0.5 rounded-full bg-amber-200 text-amber-800 whitespace-nowrap">Accès suspendu</span>}
+                    <EtiquettePalier cliente={c} />
                   </div>
                   <div className="text-sm text-gray-500 break-all">{c.email}</div>
                   <div className="text-sm text-gray-600 mt-1 flex items-center space-x-4">
@@ -243,6 +247,18 @@ export default function ClientesPanel() {
                 </div>
 
                 <div className="flex flex-wrap gap-2">
+                  <ChoixPalier
+                    cliente={c}
+                    occupe={occupe}
+                    surChoix={(p) =>
+                      agir(
+                        c.id,
+                        () => adminParcoursApi.modifier(c.id, { palier: p }),
+                        p ? `Palier ${p} fixé pour ${c.prenom}.`
+                          : `Palier retiré : ${c.prenom} repasse sur celui que ses besoins désignent.`,
+                      )
+                    }
+                  />
                   <select
                     disabled={occupe}
                     value={c.cure}
@@ -280,5 +296,79 @@ export default function ClientesPanel() {
         </div>
       )}
     </div>
+  );
+}
+
+/*
+  Le Palier que la cliente reçoit, en une étiquette.
+
+  Elle dit toujours un Palier, jamais « aucun » : la cliente en reçoit un
+  dans tous les cas, et c'est précisément ce que l'administratrice doit
+  pouvoir lire. Ce qui change, c'est d'où il vient — posé en centre, ou
+  déduit de ses besoins. Le mot « déduit » est là pour qu'on ne prenne pas
+  l'un pour l'autre.
+*/
+function EtiquettePalier({ cliente }: { cliente: ClienteParcours }) {
+  const pose = cliente.palier;
+  const deduit = palierDeduit(cliente.profilNutrition);
+  const renseigne = profilRenseigne(cliente.profilNutrition);
+
+  if (pose) {
+    return (
+      <span
+        className="text-xs px-2 py-0.5 rounded-full bg-marine-100 text-mab-aqua-texte whitespace-nowrap"
+        title={`Palier fixé en centre — ${CALORIES_DU_PALIER[pose]} kcal par jour`}
+      >
+        Palier {pose}
+      </span>
+    );
+  }
+  return (
+    <span
+      className="text-xs px-2 py-0.5 rounded-full bg-mab-wash text-ardoise-600 whitespace-nowrap"
+      title={
+        renseigne
+          ? `Déduit de ses besoins (${CALORIES_DU_PALIER[deduit]} kcal par jour). Aucun Palier n'a été fixé en centre.`
+          : "Son questionnaire n'est pas rempli : ce Palier vient des valeurs par défaut."
+      }
+    >
+      Palier {deduit} {renseigne ? '(déduit)' : '(par défaut)'}
+    </span>
+  );
+}
+
+/*
+  Fixer le Palier, ou le retirer.
+
+  « Déduit de ses besoins » est une option du menu, pas seulement l'état de
+  départ : une administratrice qui s'est trompée doit pouvoir revenir en
+  arrière, et non rester coincée sur un Palier posé par erreur. C'est ce que
+  `palier: null` fait côté serveur.
+*/
+function ChoixPalier({
+  cliente,
+  occupe,
+  surChoix,
+}: {
+  cliente: ClienteParcours;
+  occupe: boolean;
+  surChoix: (palier: Palier | null) => void;
+}) {
+  const deduit = palierDeduit(cliente.profilNutrition);
+  return (
+    <select
+      disabled={occupe}
+      value={cliente.palier || ''}
+      onChange={(e) => surChoix((e.target.value as Palier) || null)}
+      className="text-sm border border-gray-300 rounded-lg px-2 py-1.5"
+      title="Le Palier fixe les grammages de toutes ses recettes"
+    >
+      <option value="">Palier déduit ({deduit})</option>
+      {PALIERS.map((p) => (
+        <option key={p} value={p}>
+          Palier {p} — {CALORIES_DU_PALIER[p]} kcal
+        </option>
+      ))}
+    </select>
   );
 }

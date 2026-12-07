@@ -25,6 +25,16 @@ const MDP_MIN = 8;
 
 const CODE_DE_CURE = Object.fromEntries(Object.entries(CODES_PARCOURS).map(([code, cure]) => [cure, code]));
 
+/*
+  Les quatre Paliers, recopiés depuis src/lib/palier.ts.
+
+  Les fonctions Netlify ne partagent pas le TypeScript de l'application : la
+  liste est ici en clair et doit bouger avec l'autre. La contrainte de la
+  base (`profiles_palier_valide`) tranche de toute façon en dernier — ce
+  contrôle sert à rendre un message lisible plutôt qu'une erreur Postgres.
+*/
+const PALIERS = ['P1', 'P2', 'P3', 'P4'];
+
 /** 'B' / 'C' (codes historiques) ou '3_month' / '6_month' -> cure, ou null. */
 function cureDemandee(valeur) {
   const v = String(valeur || '').trim();
@@ -210,9 +220,17 @@ export default async (req) => {
 
       /* ------------------------------------------------------- les clientes --- */
       case 'liste': {
+        /*
+          Le Palier et les quatre champs qui servent à le déduire.
+
+          L'écran a besoin des deux : celui que le centre a posé, et celui que
+          l'application prendrait s'il n'y en avait pas. Sans le second,
+          l'administratrice ne voit « aucun Palier » sans savoir lequel la
+          cliente reçoit — alors qu'elle en reçoit toujours un.
+        */
         const profils = await db.lire(
           'profiles',
-          'select=id,email,name,subscription_tier,parcours_statut,parcours_debloque_manuel,created_at,parcours_progression(terminee,updated_at),parcours_appareils(id)&order=created_at.desc&limit=500'
+          'select=id,email,name,subscription_tier,palier,gender,age,activity_level,metabolism,parcours_statut,parcours_debloque_manuel,created_at,parcours_progression(terminee,updated_at),parcours_appareils(id)&order=created_at.desc&limit=500'
         );
         const totaux = {};
         for (const cure of Object.keys(CURES)) totaux[cure] = (await etapesDeLaCure(cure)).length;
@@ -230,6 +248,13 @@ export default async (req) => {
               total: totaux[p.subscription_tier] || 0,
               appareils: (p.parcours_appareils || []).length,
               appareilsMax: APPAREILS_MAX,
+              palier: PALIERS.includes(p.palier) ? p.palier : null,
+              profilNutrition: {
+                gender: p.gender || null,
+                age: p.age || null,
+                activityLevel: p.activity_level || null,
+                metabolism: p.metabolism || null,
+              },
               // Champs lus par la V2 thérapeute, hérités de Mon Parcours.
               parcoursCode: CODE_DE_CURE[p.subscription_tier],
               compteActive: true,
@@ -244,6 +269,20 @@ export default async (req) => {
         const champs = {};
         if (corps.statut === 'actif' || corps.statut === 'suspendu') champs.parcours_statut = corps.statut;
         if (corps.cure && CURES[corps.cure]) champs.subscription_tier = corps.cure;
+        /*
+          Le Palier, et le droit de le retirer.
+
+          `null` remet la cliente sur le Palier déduit de ses besoins : c'est
+          une valeur que le centre doit pouvoir choisir, pas seulement un état
+          de départ. On distingue donc « la clé n'est pas dans la requête »
+          (ne rien toucher) de « la clé vaut null » (effacer) — ce qu'un
+          simple `if (corps.palier)` confondrait.
+        */
+        if ('palier' in corps) {
+          if (corps.palier === null) champs.palier = null;
+          else if (PALIERS.includes(corps.palier)) champs.palier = corps.palier;
+          else return json(400, { erreur: 'palier-inconnu' });
+        }
         if (Object.keys(champs).length) await db.majSur('profiles', `id=eq.${profil.id}`, champs);
         if (corps.reinitialiserAppareils) {
           await db.supprimer('parcours_appareils', `user_id=eq.${profil.id}`);

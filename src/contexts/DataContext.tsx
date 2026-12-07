@@ -8,9 +8,9 @@ import { listeDeCourses } from '../lib/repasPlanifie';
 import { CELEBRATION_BADGES } from '../lib/fonctionnalites';
 import { isoLocal, lundiDeLaSemaine } from '../lib/dateLocale';
 import {
-  Palier, palierDeLaCliente, contenuDuPalier, nutritionHeritee, ingredientsHerites,
+  Palier, contenuDuPalier, nutritionHeritee, ingredientsHerites,
 } from '../lib/palier';
-import { getNutritionRecommendations } from '../utils/nutritionCalculator';
+import { palierDuProfil } from '../lib/palierDuProfil';
 
 /*
   Une ligne de la table `recipes` traduite pour l'application.
@@ -518,13 +518,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         journaliers, que l'application calcule déjà.
       */
       const profil = user?.profile || {};
-      const caloriesJournee = getNutritionRecommendations({
-        gender: profil.gender || 'femme',
-        age: profil.age || '31-70',
-        activityLevel: profil.activityLevel || 'moderee',
-        metabolism: profil.metabolism || 'normal',
-      }).dailyTargets.calories;
-      const palier = palierDeLaCliente(profil.palier, caloriesJournee);
+      const palier = palierDuProfil(profil.palier, profil);
 
       /*
         Une recette non publiée ne doit pas atteindre l'écran d'une cliente.
