@@ -57,6 +57,7 @@ export default function FloatingMessageButton() {
     <>
       <button
         onClick={openModal}
+        data-visite="bouton-message"
         className="fixed bottom-6 right-6 bg-marine-700 text-white p-4 rounded-full shadow-carte hover:bg-marine-800 transition-colors duration-200 z-40 group"
         aria-label="Envoyer un message"
       >

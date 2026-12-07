@@ -154,7 +154,7 @@ export default function FiltresRecettes({ recettes, favoris, criteres, onChange,
   const triActuel = TRIS.find(t => t.valeur === criteres.tri) || TRIS[0];
 
   return (
-    <div className="space-y-3">
+    <div data-visite="recettes-recherche" className="space-y-3">
       <div className="rounded-2xl border border-mab-filet bg-white p-4 md:p-5">
         {/* Chercher, trier, filtrer */}
         <div className="flex flex-col gap-3 sm:flex-row">

@@ -8,11 +8,21 @@ interface LayoutProps {
   children: React.ReactNode;
   currentPage: string;
   onPageChange: (page: string) => void;
+  /*
+    Forcer le menu ouvert, le temps d'une étape de la visite guidée.
+
+    Sur ordinateur la barre latérale est toujours là et ceci ne change rien.
+    Sur téléphone elle est cachée derrière le bouton à trois traits : sans
+    cela, l'étape « Tous vos écrans » éclairerait un menu hors de l'écran,
+    c'est-à-dire rien du tout.
+  */
+  menuForce?: boolean;
 }
 
-export default function Layout({ children, currentPage, onPageChange }: LayoutProps) {
+export default function Layout({ children, currentPage, onPageChange, menuForce = false }: LayoutProps) {
   const { user, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const menuVisible = sidebarOpen || menuForce;
 
   const navigationItems = [
     { id: 'dashboard', name: 'Accueil', icon: Home },
@@ -51,7 +61,7 @@ export default function Layout({ children, currentPage, onPageChange }: LayoutPr
       </div>
 
       {/* Sidebar */}
-      <div className={`fixed inset-y-0 left-0 z-50 w-64 bg-white shadow-carte transform ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0 transition-transform duration-300 ease-in-out`}>
+      <div className={`fixed inset-y-0 left-0 z-50 w-64 bg-white shadow-carte transform ${menuVisible ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0 transition-transform duration-300 ease-in-out`}>
         <div className="flex items-center justify-between px-6 pt-7 pb-5 border-b border-ardoise-200">
           <img src="/logo.svg" alt="MAbeautyplus" className="h-12 w-auto" />
           <button
@@ -76,7 +86,7 @@ export default function Layout({ children, currentPage, onPageChange }: LayoutPr
           </div>
         </div>
 
-        <nav className="flex-1 p-4">
+        <nav data-visite="menu-navigation" className="flex-1 p-4">
           <ul className="space-y-2">
             {navigationItems.map((item) => {
               const Icon = item.icon;
@@ -114,7 +124,7 @@ export default function Layout({ children, currentPage, onPageChange }: LayoutPr
       </div>
 
       {/* Overlay */}
-      {sidebarOpen && (
+      {sidebarOpen && !menuForce && (
         <div
           className="fixed inset-0 bg-black bg-opacity-50 z-40 lg:hidden"
           onClick={() => setSidebarOpen(false)}

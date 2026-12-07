@@ -506,6 +506,7 @@ export default function MealCalendar() {
       {COMPOSER_LA_SEMAINE && <div className="flex flex-col sm:flex-row sm:items-center gap-3">
         <button
           onClick={composerMaSemaine}
+          data-visite="calendrier-composer"
           disabled={composition === 'encours'}
           /*
             `shrink-0` et `whitespace-nowrap` : sans eux, le paragraphe

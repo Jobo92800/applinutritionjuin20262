@@ -1,7 +1,7 @@
 import { useState, ReactNode } from 'react';
 import {
   ChevronDown, Smartphone, LogIn, Home, Headphones, Fingerprint, TrendingUp, Book, Settings,
-  MessageCircle, FileText, Bell, LifeBuoy,
+  MessageCircle, FileText, Bell, LifeBuoy, Compass,
 } from 'lucide-react';
 import PushNotificationSettings from './PushNotificationSettings';
 
@@ -15,6 +15,12 @@ import PushNotificationSettings from './PushNotificationSettings';
 
 interface Props {
   onPageChange: (page: string) => void;
+  /*
+    Relancer la visite guidée. L'Aide est le seul endroit d'où elle se
+    rejoue : une cliente qui l'a passée à l'inscription doit pouvoir la
+    redemander, et elle vient chercher ici quand elle ne sait plus.
+  */
+  onDemarrerVisite: () => void;
 }
 
 interface Section {
@@ -53,7 +59,7 @@ function Astuce({ enfants, rose = false }: { enfants: ReactNode; rose?: boolean 
 
 const B = ({ enfants }: { enfants: ReactNode }) => <span className="inline-block border border-gray-200 bg-gray-50 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap align-middle">{enfants}</span>;
 
-export default function Aide({ onPageChange }: Props) {
+export default function Aide({ onPageChange, onDemarrerVisite }: Props) {
   const [ouverte, setOuverte] = useState<string | null>(null);
 
   const sections: Section[] = [
@@ -208,11 +214,25 @@ export default function Aide({ onPageChange }: Props) {
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      <div>
+      <div data-visite="aide-entete">
         <p className="surtitre">Aide</p>
         <h1 className="titre-1 mt-1">Comment fonctionne <b>votre application</b></h1>
         <p className="text-sm text-gray-500 mt-1">Un écran, une carte. Appuyez pour ouvrir.</p>
       </div>
+
+      <button
+        type="button"
+        onClick={onDemarrerVisite}
+        className="w-full flex items-center space-x-4 bg-white rounded-2xl border border-marine-200 p-5 text-left transition-colors hover:border-marine-300 hover:bg-marine-50"
+      >
+        <span className="flex-shrink-0 w-10 h-10 rounded-xl bg-marine-100 text-marine-700 flex items-center justify-center">
+          <Compass className="w-5 h-5" />
+        </span>
+        <span className="flex-1 min-w-0">
+          <span className="block font-semibold text-gray-800">Revoir la visite guidée</span>
+          <span className="block text-sm text-gray-500">Deux minutes, écran par écran. Autant de fois que vous voulez.</span>
+        </span>
+      </button>
 
       <div className="bg-white rounded-2xl border border-gray-200 p-5">
         <p className="surtitre flex items-center space-x-2"><LifeBuoy className="w-4 h-4" /><span>Les trois rendez-vous de votre semaine</span></p>

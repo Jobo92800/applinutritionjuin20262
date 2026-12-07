@@ -19,6 +19,7 @@ import AccountProfile from './components/AccountProfile';
 import FoodAnalysis from './components/FoodAnalysis';
 import { ANALYSE_PHOTO, CELEBRATION_BADGES } from './lib/fonctionnalites';
 import BadgeCelebration from './components/BadgeCelebration';
+import VisiteGuidee from './components/VisiteGuidee';
 
 function AppContent() {
   const { user, isLoading, completeOnboarding } = useAuth();
@@ -31,6 +32,23 @@ function AppContent() {
   const [currentPage, setCurrentPage] = useState(pageDemandee && PAGES.includes(pageDemandee) ? pageDemandee : 'dashboard');
   const [showPasswordReset, setShowPasswordReset] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
+
+  /*
+    La visite guidée.
+
+    Elle s'enchaîne sur le questionnaire d'inscription — c'est le seul moment
+    où l'on est sûr que la cliente découvre l'application, et qu'elle est
+    encore attentive. Ensuite, elle ne se rouvre que si on la demande, depuis
+    l'Aide.
+
+    Rien n'est enregistré en base : la visite ne se déclenche d'elle-même
+    qu'une fois, dans la foulée du questionnaire. Pas de colonne, pas de
+    script SQL, et aucun risque qu'elle resurgisse un matin chez une cliente
+    qui l'a déjà vue.
+  */
+  const [visiteOuverte, setVisiteOuverte] = useState(false);
+  /* Le menu, que la visite ouvre le temps d'une étape (voir Layout). */
+  const [menuVisite, setMenuVisite] = useState(false);
 
   // Vérifier si nous sommes sur une page de réinitialisation de mot de passe
   React.useEffect(() => {
@@ -81,6 +99,8 @@ function AppContent() {
     try {
       await completeOnboarding(data);
       setShowOnboarding(false);
+      // Le questionnaire est rempli : on lui fait visiter les lieux.
+      setVisiteOuverte(true);
     } catch (error) {
       console.error('Error completing onboarding:', error);
     }
@@ -97,7 +117,7 @@ function AppContent() {
       case 'profil':
         return <MonProfil />;
       case 'aide':
-        return <Aide onPageChange={setCurrentPage} />;
+        return <Aide onPageChange={setCurrentPage} onDemarrerVisite={() => setVisiteOuverte(true)} />;
       case 'calendar':
         return <MealCalendar />;
       case 'shopping':
@@ -117,9 +137,17 @@ function AppContent() {
 
   return (
     <>
-      <Layout currentPage={currentPage} onPageChange={setCurrentPage}>
+      <Layout currentPage={currentPage} onPageChange={setCurrentPage} menuForce={menuVisite}>
         {renderPage()}
       </Layout>
+
+      {/* La visite guidée des nouvelles inscrites */}
+      <VisiteGuidee
+        ouverte={visiteOuverte}
+        onFermer={() => setVisiteOuverte(false)}
+        onPageChange={setCurrentPage}
+        onMenu={setMenuVisite}
+      />
 
       {/* Onboarding Modal */}
       <OnboardingModal

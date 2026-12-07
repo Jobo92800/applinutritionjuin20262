@@ -109,7 +109,7 @@ export default function Dashboard({ onPageChange }: DashboardProps) {
         dégradé en fond de bloc, mais réserve `degrade-profond` à ce qu'on veut
         marquer. Titre fin, deux mots porteurs en gras.
       */}
-      <div className="bg-degrade-profond rounded-2xl p-8 text-white shadow-carte">
+      <div data-visite="accueil-entete" className="bg-degrade-profond rounded-2xl p-8 text-white shadow-carte">
         <div>
           <h1 className="titre-1 !text-white mb-2">
             Bonjour, <b>{user?.name}</b>
@@ -145,7 +145,7 @@ export default function Dashboard({ onPageChange }: DashboardProps) {
             </button>
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white rounded-xl p-6 border border-gray-200 relative">
+            <div data-visite="accueil-poids" className="bg-white rounded-xl p-6 border border-gray-200 relative">
               <div className="flex items-center justify-between mb-2">
                 <div>
                   <p className="text-sm font-medium text-gray-600">Poids actuel</p>
@@ -236,7 +236,7 @@ export default function Dashboard({ onPageChange }: DashboardProps) {
       )}
 
       {/* Quick Actions */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+      <div data-visite="accueil-actions" className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
         {quickActions.map((action, index) => {
           const Icon = action.icon;
           return (

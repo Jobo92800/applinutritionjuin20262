@@ -724,7 +724,7 @@ export default function ProgressTracking() {
       </div>
 
       {/* Checklist Hebdomadaire */}
-      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+      <div data-visite="suivi-objectifs" className="bg-white rounded-xl border border-gray-200 overflow-hidden">
         <div className="p-6 border-b border-gray-200 bg-rose-50">
           <div className="flex items-center justify-between">
             <div>

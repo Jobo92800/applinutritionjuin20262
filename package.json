@@ -14,7 +14,8 @@
     "test:images": "node tests/recettes/images.mjs",
     "dev:banc": "BANC_UI=1 node tests/parcours/serveur.mjs",
     "test:sql": "node tests/sql/run.mjs",
-    "test:filtres": "node tests/recettes/filtres.mjs"
+    "test:filtres": "node tests/recettes/filtres.mjs",
+    "test:visite": "node tests/visite/run.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.108.2",

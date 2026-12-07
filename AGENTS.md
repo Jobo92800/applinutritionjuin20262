@@ -121,6 +121,39 @@ session parallèle.
 directement (`fetch`), pas `@supabase/supabase-js` — son client temps réel
 exige des WebSockets natifs, absents de l'environnement Node de Netlify.
 
+### La visite guidée
+
+Treize étapes qui traversent les écrans, pour les nouvelles inscrites — une
+clientèle âgée, qui n'a pas forcément d'autre application sur son téléphone.
+
+```
+src/lib/visiteGuidee.ts          le scénario (texte) + le placement de la bulle
+src/components/VisiteGuidee.tsx  l'affichage : voile, halo, bulle, clavier
+tests/visite/run.mjs             31 contrôles, dont le croisement des ancrages
+```
+
+Quatre choses à savoir avant d'y toucher :
+
+1. **Les éléments sont désignés par `data-visite="…"`**, posé sur les écrans
+   (`Dashboard`, `FiltresRecettes`, `MealCalendar`, `ShoppingList`,
+   `Parcours`, `ProgressTracking`, `Layout`, `FloatingMessageButton`,
+   `Aide`). Déplacer ou renommer un de ces attributs casse une étape **en
+   silence** : rien ne compile de travers, la visite éclaire simplement le
+   vide. `npm run test:visite` croise les deux listes et le dit.
+2. **Les clics sur la page sont neutralisés** pendant la visite. D'où le
+   texte des étapes au futur (« c'est ici que vous appuierez »), jamais à
+   l'impératif — un banc le vérifie. Promettre un geste qui ne répond pas
+   fait croire que l'application est cassée.
+3. **Une étape `facultative` se saute si sa cible manque** (le bouton
+   « Composer ma semaine » dépend d'un interrupteur, les objectifs du suivi
+   d'un chargement). Une étape obligatoire sans cible se replie au centre.
+4. **Rien n'est enregistré en base.** La visite part d'elle-même une seule
+   fois, dans la foulée du questionnaire d'inscription (`App.tsx`), et ne se
+   rouvre ensuite que depuis l'Aide. Pas de colonne, pas de script SQL.
+
+Sur téléphone, le menu est caché : l'étape qui le présente demande à `Layout`
+de l'ouvrir (`menuForce`).
+
 ---
 
 ## Le chantier « parcours »
@@ -210,10 +243,11 @@ npm run test:parcours       # 216 contrôles des fonctions du parcours, sur une 
 npm run test:recettes       #  47 contrôles du Palier et de la nutrition héritée
 npm run test:images         #  14 contrôles du rapprochement photo ↔ référence
 npm run test:filtres        #  57 contrôles du filtrage et du comptage à facettes
+npm run test:visite         #  31 contrôles de la visite guidée (placement, ancrages)
 npm run test:sql            # rejoue les scripts de docs/sql-production/ sur un vrai PostgreSQL
 ```
 
-Les cinq bancs tournent sans réseau et sans identifiants. Les passer tous
+Les six bancs tournent sans réseau et sans identifiants. Les passer tous
 avant un commit prend une minute ; `npm run build` ne vérifie que les types.
 
 Variables (`.env`, jamais commité) : `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.

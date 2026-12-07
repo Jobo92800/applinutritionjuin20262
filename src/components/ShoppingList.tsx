@@ -230,7 +230,7 @@ export default function ShoppingList() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3 mt-4 md:mt-0">
-          <label className="flex items-center gap-2 rounded-full border border-mab-filet bg-white px-3 py-2 text-sm text-ardoise-700">
+          <label data-visite="courses-personnes" className="flex items-center gap-2 rounded-full border border-mab-filet bg-white px-3 py-2 text-sm text-ardoise-700">
             <Users className="h-4 w-4 text-mab-aqua-texte" aria-hidden="true" />
             <span className="whitespace-nowrap">Courses pour</span>
             <select
@@ -249,6 +249,7 @@ export default function ShoppingList() {
           <div className="relative">
             <button
               onClick={() => setShowWeekSelector(!showWeekSelector)}
+              data-visite="courses-generer"
               className="flex items-center space-x-2 bg-marine-700 text-white px-4 py-2 rounded-lg hover:bg-marine-800 transition-colors"
             >
               <Calendar className="w-4 h-4" />

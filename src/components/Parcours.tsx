@@ -231,6 +231,7 @@ export default function Parcours({ onPageChange }: Props) {
           </p>
           <button
             onClick={() => setOuverte(courante.numero)}
+            data-visite="parcours-commencer"
             className="bouton-action mt-4 w-full"
           >
             <Play className="w-5 h-5" />
