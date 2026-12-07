@@ -93,6 +93,7 @@ const SCRIPTS = [
   ['5', '5 - Recettes au format v2.sql'],
   ['6', '6 - Deux premieres recettes v2.sql'],
   ['7', '7 - Vingt recettes v2.sql'],
+  ['8', '8 - Saison et cuisson des recettes v1.sql'],
 ];
 
 /*
@@ -160,14 +161,61 @@ for (const [, fichier] of SCRIPTS) {
   for (const m of lire(fichier).matchAll(/values \('(REC-\d+)'/g)) attendues.add(m[1]);
 }
 
+/*
+  Script 8 — la saison et la cuisson des recettes v1.
+
+  Ses `update` visent les identifiants de la production, que ce banc ne
+  contient pas : les rejouer ici ne touche aucune ligne, et le banc ne
+  prouverait que la syntaxe. Or ce qui peut casser est ailleurs. Le script
+  FUSIONNE un bloc jsonb dans `filters` (`||`) au lieu de l'écraser, parce
+  que douze recettes v1 porteront bientôt des exclusions posées à la main
+  dans l'écran d'administration. Un `set filters = '{…}'` les effacerait
+  sans un mot.
+
+  On prend donc le premier `update` du script, on lui fabrique une recette
+  qui porte son identifiant ET un bloc `filters` préexistant, et on vérifie
+  qu'après passage le bloc d'origine est toujours là.
+*/
+const script8 = lire('8 - Saison et cuisson des recettes v1.sql');
+const premier = script8.match(/^update recipes[\s\S]*?where id = '([0-9a-f-]{36})';/m);
+let fusionOk = false, saisonsOk = false;
+if (!premier) {
+  console.log('\nScript 8 — AUCUN update trouvé : le script a changé de forme.');
+} else {
+  await db.exec(`
+    insert into recipes (id, title, difficulty, prep_time, servings, category, steps, filters)
+    values ('${premier[1]}', 'Témoin v1', 'facile', 10, 1, 'Déjeuner', array['étape'],
+            '{"exclusions": ["Sans gluten"], "budget": "Économique"}'::jsonb);
+  `);
+  await db.exec(sansRls(premier[0]));
+  const t = await db.query(`select filters from recipes where id = '${premier[1]}'`);
+  const f = t.rows[0].filters;
+  fusionOk = Array.isArray(f.exclusions) && f.exclusions[0] === 'Sans gluten'
+    && f.budget === 'Économique';
+  saisonsOk = Array.isArray(f.seasons) && f.seasons.length > 0
+    && Array.isArray(f.cookingModes) && f.cookingModes.length > 0;
+  console.log(`\nScript 8 — exclusions et budget préservés : ${fusionOk ? 'oui' : 'NON'}`);
+  console.log(`Script 8 — saison et cuisson posées : ${saisonsOk ? 'oui' : 'NON'}`);
+}
+
+/*
+  Et les quarante-deux lignes doivent viser quarante-deux recettes
+  distinctes : un identifiant répété voudrait dire qu'une recette a pris la
+  saison d'une autre.
+*/
+const ids8 = [...script8.matchAll(/where id = '([0-9a-f-]{36})'/g)].map((m) => m[1]);
+const ids8Uniques = new Set(ids8).size === ids8.length;
+console.log(`Script 8 — ${ids8.length} recettes, identifiants distincts : ${ids8Uniques ? 'oui' : 'NON'}`);
+
 const v1 = await db.query(`select count(*)::int as n from recipes where format='v1'`);
 const tot = await db.query(`select count(*)::int as n from recipes`);
 const manquantes = [...attendues].filter((ref) => !r.rows.some((x) => x.reference === ref));
-const ok = v1.rows[0].n === 2 && tot.rows[0].n === 2 + attendues.size
+const ok = v1.rows[0].n === 3 && tot.rows[0].n === 3 + attendues.size
   && r.rows.length === attendues.size && manquantes.length === 0
   && r.rows.every((x) => Number(x.paliers) === 4)
-  && videes && gardees && consignes;
+  && videes && gardees && consignes
+  && fusionOk && saisonsOk && ids8Uniques;
 if (manquantes.length) console.log(`  références absentes : ${manquantes.join(', ')}`);
-console.log(`\nv1 intactes : ${v1.rows[0].n}/2 · total : ${tot.rows[0].n}/${2 + attendues.size} · recettes v2 : ${r.rows.length}/${attendues.size}`);
+console.log(`\nv1 intactes : ${v1.rows[0].n}/3 · total : ${tot.rows[0].n}/${3 + attendues.size} · recettes v2 : ${r.rows.length}/${attendues.size}`);
 console.log(ok ? 'Les scripts SQL passent sur PostgreSQL.' : 'ÉCHEC : le résultat ne correspond pas.');
 process.exit(ok ? 0 : 1);
