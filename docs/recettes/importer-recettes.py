@@ -290,7 +290,11 @@ def sql_de_la_recette(r):
     return (
         '-- %s — %s\n'
         'insert into recipes (%s)\nvalues (%s)\n'
-        'on conflict (reference) do update set\n  %s;\n'
+        # L'index unique sur `reference` est partiel (« where reference
+        # is not null », pour laisser les 42 recettes v1 sans référence).
+        # PostgreSQL n'accepte de s'en servir que si la même condition est
+        # répétée ici ; sans elle : ERROR 42P10.
+        'on conflict (reference) where reference is not null do update set\n  %s;\n'
     ) % (
         ref, r.get('title'),
         ', '.join(noms),

@@ -28,6 +28,12 @@ SQL comme le 6.
 
     python3 docs/recettes/importer-recettes.py mes-recettes.json
 
+Avant de passer un script en production, `npm run test:sql` le rejoue sur un
+vrai PostgreSQL (PGlite, en mémoire) à partir du schéma de la v1 : il attrape
+les erreurs de type et de contrainte sans toucher à la base de production.
+
+Deux pièges déjà rencontrés :
+
 Trois colonnes de `recipes` sont des tableaux de texte Postgres (`text[]`) et
 non du jsonb : `categories`, `dietary_preferences` et `steps`. Leur envoyer du
 jsonb fait échouer l'insertion entière (`ERROR 42804`). Le script d'import s'en
@@ -48,3 +54,7 @@ macros annoncées et le calcul) sont décrites dans
 `../recettes/Recettes - ce qui reste a decider.md`. Elles demandent un arbitrage
 recette par recette : aucun script ne peut deviner laquelle des deux valeurs
 est la bonne.
+
+L'index unique sur `reference` est partiel (`where reference is not null`,
+pour laisser les 42 recettes v1 sans référence). Tout `on conflict (reference)`
+doit donc répéter cette condition, sinon PostgreSQL refuse (`ERROR 42P10`).
