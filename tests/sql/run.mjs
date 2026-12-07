@@ -94,6 +94,7 @@ const SCRIPTS = [
   ['6', '6 - Deux premieres recettes v2.sql'],
   ['7', '7 - Vingt recettes v2.sql'],
   ['8', '8 - Saison et cuisson des recettes v1.sql'],
+  ['9', '9 - Nombre de personnes du foyer.sql'],
 ];
 
 /*
@@ -207,6 +208,34 @@ const ids8 = [...script8.matchAll(/where id = '([0-9a-f-]{36})'/g)].map((m) => m
 const ids8Uniques = new Set(ids8).size === ids8.length;
 console.log(`Script 8 — ${ids8.length} recettes, identifiants distincts : ${ids8Uniques ? 'oui' : 'NON'}`);
 
+/*
+  Script 9 — le nombre de personnes du foyer.
+
+  Ce qu'on vérifie n'est pas que la colonne existe (un `add column` qui
+  échoue ferait tomber le script bien avant), mais que sa contrainte MORD.
+  Une borne déclarée et non appliquée est pire qu'aucune borne : le code
+  cesse de s'en méfier, et un 0 arrivé par une autre porte viderait la liste
+  de courses de toutes ses quantités.
+*/
+await db.exec(`insert into profiles (id) values (gen_random_uuid())`);
+const parDefaut = await db.query(`select foyer_personnes as n from profiles limit 1`);
+console.log(`\nScript 9 — défaut à 1 personne : ${parDefaut.rows[0].n === 1 ? 'oui' : 'NON'}`);
+
+let borneTient = false;
+try {
+  await db.exec(`insert into profiles (id, foyer_personnes) values (gen_random_uuid(), 5)`);
+} catch {
+  borneTient = true;
+}
+let zeroRefuse = false;
+try {
+  await db.exec(`insert into profiles (id, foyer_personnes) values (gen_random_uuid(), 0)`);
+} catch {
+  zeroRefuse = true;
+}
+console.log(`Script 9 — 5 personnes refusées : ${borneTient ? 'oui' : 'NON'}`);
+console.log(`Script 9 — 0 personne refusée : ${zeroRefuse ? 'oui' : 'NON'}`);
+
 const v1 = await db.query(`select count(*)::int as n from recipes where format='v1'`);
 const tot = await db.query(`select count(*)::int as n from recipes`);
 const manquantes = [...attendues].filter((ref) => !r.rows.some((x) => x.reference === ref));
@@ -214,7 +243,8 @@ const ok = v1.rows[0].n === 3 && tot.rows[0].n === 3 + attendues.size
   && r.rows.length === attendues.size && manquantes.length === 0
   && r.rows.every((x) => Number(x.paliers) === 4)
   && videes && gardees && consignes
-  && fusionOk && saisonsOk && ids8Uniques;
+  && fusionOk && saisonsOk && ids8Uniques
+  && parDefaut.rows[0].n === 1 && borneTient && zeroRefuse;
 if (manquantes.length) console.log(`  références absentes : ${manquantes.join(', ')}`);
 console.log(`\nv1 intactes : ${v1.rows[0].n}/3 · total : ${tot.rows[0].n}/${3 + attendues.size} · recettes v2 : ${r.rows.length}/${attendues.size}`);
 console.log(ok ? 'Les scripts SQL passent sur PostgreSQL.' : 'ÉCHEC : le résultat ne correspond pas.');

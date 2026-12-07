@@ -1598,7 +1598,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
       disparaissait de la liste sans rien dire. L'addition est désormais une
       règle pure, vérifiée par le banc d'essai.
     */
-    const lignes = listeDeCourses(userMealPlans, recipes);
+    /*
+      Le nombre de personnes vient du profil, pas d'un argument de l'écran.
+
+      La liste doit être la même qu'on la génère depuis le bouton « Générer
+      depuis les repas » ou depuis le sélecteur de semaine : si chaque appel
+      portait son propre nombre, deux chemins donneraient deux listes, et
+      la cliente ne saurait pas laquelle croire.
+    */
+    const lignes = listeDeCourses(userMealPlans, recipes, user?.profile?.foyerPersonnes);
 
     const shoppingItems: ShoppingItem[] = lignes.map((l) => ({ id: generateUUID(), ...l, checked: false }));
     await updateShoppingList(shoppingItems);

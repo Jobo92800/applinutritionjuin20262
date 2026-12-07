@@ -20,6 +20,7 @@ rejouables, et tous se terminent par un tableau avant/après où la colonne
 | 6 | Deux premières recettes v2 | Les deux recettes d'essai de Flora (velouté de potimarron, pomme poêlée). Elles entrent au statut « calculée » : invisibles pour les clientes tant que Flora ne les a pas validées. | **passé le 7 déc. 2026** |
 | 7 | Vingt recettes v2 | 20 recettes nouvelles : 3 petits-déjeuners, 5 déjeuners, 5 dîners, 4 collations, 3 entrées/desserts. Nutrition **calculée** depuis la table Ciqual par `composer-recettes.py`, jamais saisie à la main. Toutes au statut « calculée », donc invisibles pour les clientes tant que Flora ne les a pas validées. | **passé le 7 déc. 2026** |
 | 8 | Saison et cuisson des recettes v1 | Renseigne `filters` sur les 42 recettes de la v1 : la saison, le ou les modes de cuisson, et l'objectif « Muscle ». Sans lui, l'écran des recettes écrit « 42 recettes mises de côté » dès qu'on filtre sur la saison. Déduit par `../recettes/completer-v1.py`, jamais saisi à la main ; fusionne dans le bloc existant au lieu de l'écraser. Une recette reste à trancher par Flora (un gaufrier n'est aucun des sept modes) : voir `../recettes/recettes-v1/a-relire.md`. | à passer |
+| 9 | Nombre de personnes du foyer | Ajoute `profiles.foyer_personnes` (1 à 4, défaut 1) : la liste de courses multiplie les quantités pour un foyer. Ne touche à aucune liste déjà générée. **À passer AVANT de déployer le code** — la lecture tolère la colonne absente (`select *`), l'enregistrement non. | à passer |
 
 ## Pour ajouter d'autres recettes v2
 

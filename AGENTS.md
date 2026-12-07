@@ -61,6 +61,8 @@ fusion faite, ce lien pointera ici.
 | Deux formats de recette | **Ils cohabitent, on ne convertit pas les 42 v1.** Une v1 n'a ni référence, ni `tiers`, ni `cook_time` ; sa nutrition est celle du plat, pas celle du Palier. Le code lit `format` et ne suppose jamais la présence d'un bloc. |
 | Cumul des filtres | Les moments du repas se **cumulent** (OU : cocher Déjeuner et Dîner élargit), les régimes se **croisent** (ET : sans gluten et sans lactose restreint). Chaque option affiche son nombre, calculé avec les autres filtres actifs mais jamais le sien. |
 | Information absente | Une clé absente dans `filters` vaut **« on ne sait pas »**, jamais `false` ni `[]`. L'écran compte ces recettes et le dit à la cliente (« 11 recettes mises de côté ») au lieu de les faire disparaître en silence. |
+| Palier de la cliente | Celui que le centre fixe (`profiles.palier`) l'emporte ; sinon on le déduit de ses besoins. La règle vit dans `src/lib/palierDuProfil.ts` et **nulle part ailleurs** : deux écrans la lisent et ne sont jamais ouverts ensemble, donc une copie qui dériverait passerait inaperçue. |
+| Liste de courses d'un foyer | `profiles.foyer_personnes` (1 à 4) multiplie les quantités. Les portions restent celles du Palier de la cliente : c'est une approximation assumée pour un caddie, et l'écran le dit. Son assiette ne change pas. |
 
 ---
 
@@ -168,6 +170,9 @@ Tous vérifiés en production sur Mon Parcours. Ne pas les redécouvrir.
 - **Le banc d'essai simule Supabase, il ne le remplace pas.** Il a laissé
   passer les deux bugs Storage ci-dessus parce que son serveur factice ignore
   le corps des requêtes. Toute nouvelle route Storage se vérifie en vrai.
+- **Les quantités de la liste de courses s'arrondissent, même sans multiplier.**
+  Trois cuillerées de 0,1 l additionnées donnent `0.30000000000000004`, que la
+  cliente lisait tel quel. L'arrondi au centième est dans `listeDeCourses`.
 - **« Toute l'année » doit répondre à n'importe quelle saison.** Sans cette
   règle, cocher « Hiver » écarte les recettes marquées « Toute l'année » —
   précisément celles qu'on peut faire en hiver. Onze des vingt-deux v2 étaient
@@ -196,8 +201,8 @@ npm install                 # une fois
 npm run dev                 # Vite sur le port 5173 (occupé par la V2 ? → --port 5174)
 npm run build               # tsc --noEmit + vite build : le minimum avant un commit
 npm run lint
-npm run test:parcours       # 200 contrôles des fonctions du parcours, sur une base simulée
-npm run test:recettes       #  37 contrôles du Palier et de la nutrition héritée
+npm run test:parcours       # 212 contrôles des fonctions du parcours, sur une base simulée
+npm run test:recettes       #  47 contrôles du Palier et de la nutrition héritée
 npm run test:images         #  14 contrôles du rapprochement photo ↔ référence
 npm run test:filtres        #  57 contrôles du filtrage et du comptage à facettes
 npm run test:sql            # rejoue les scripts de docs/sql-production/ sur un vrai PostgreSQL

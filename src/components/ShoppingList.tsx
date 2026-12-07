@@ -1,14 +1,17 @@
 import { useState } from 'react';
-import { Check, Plus, Trash2, Download, ShoppingCart, CheckCheck, X, Calendar, ChevronDown } from 'lucide-react';
+import { Check, Plus, Trash2, Download, ShoppingCart, CheckCheck, X, Calendar, ChevronDown, Users } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 import { isoLocal, lundiDeLaSemaine } from '../lib/dateLocale';
 import { rangerParRayon, resumeDuRayon, RAYON_AUTRES } from '../lib/rayons';
 import { useAuth } from '../contexts/AuthContext';
 import { ShoppingItem } from '../types';
+import { PERSONNES_MIN, PERSONNES_MAX, nombreDePersonnes } from '../lib/repasPlanifie';
 
 export default function ShoppingList() {
   const { shoppingList, updateShoppingList, generateShoppingList, mealPlans } = useData();
-  const { user } = useAuth();
+  const { user, definirFoyerPersonnes } = useAuth();
+  const personnes = nombreDePersonnes(user?.profile?.foyerPersonnes);
+  const [refusEnregistrement, setRefusEnregistrement] = useState(false);
   const [newItem, setNewItem] = useState({ name: '', quantity: 1, unit: 'pièce', category: RAYON_AUTRES });
 
   /*
@@ -145,6 +148,26 @@ export default function ShoppingList() {
       });
   };
 
+  /*
+    Changer le nombre de personnes régénère la liste tout de suite.
+
+    Sans cela, l'écran annoncerait « pour 2 personnes » au-dessus de
+    quantités calculées pour une seule, et il n'y a rien à l'écran qui
+    permette de s'en apercevoir. Le réglage est enregistré d'abord : si la
+    base le refuse, on ne régénère pas, et on le dit.
+  */
+  const changerPersonnes = async (n: number) => {
+    setRefusEnregistrement(false);
+    const enregistre = await definirFoyerPersonnes(n);
+    if (!enregistre) {
+      setRefusEnregistrement(true);
+      return;
+    }
+    if (user && shoppingList.length > 0) {
+      generateShoppingList(user.id, isoLocal(getWeekStart()));
+    }
+  };
+
   const generateFromMealPlan = (weekStart?: string) => {
     if (user) {
       generateShoppingList(user.id, weekStart);
@@ -197,10 +220,32 @@ export default function ShoppingList() {
           <h1 className="titre-1">Liste <b>de courses</b></h1>
           <p className="text-gray-600 mt-2">
             {checkedCount} / {totalCount} articles cochés
+            {personnes > 1 && (
+              <>
+                {' · '}
+                <span className="text-mab-aqua-texte">pour {personnes} personnes</span>
+              </>
+            )}
           </p>
         </div>
 
-        <div className="flex items-center space-x-3 mt-4 md:mt-0">
+        <div className="flex flex-wrap items-center gap-3 mt-4 md:mt-0">
+          <label className="flex items-center gap-2 rounded-full border border-mab-filet bg-white px-3 py-2 text-sm text-ardoise-700">
+            <Users className="h-4 w-4 text-mab-aqua-texte" aria-hidden="true" />
+            <span className="whitespace-nowrap">Courses pour</span>
+            <select
+              value={personnes}
+              onChange={(e) => changerPersonnes(Number(e.target.value))}
+              className="bg-transparent font-medium text-ardoise-700 focus:outline-none"
+              aria-label="Nombre de personnes pour la liste de courses"
+            >
+              {Array.from({ length: PERSONNES_MAX - PERSONNES_MIN + 1 }, (_, i) => PERSONNES_MIN + i).map((n) => (
+                <option key={n} value={n}>
+                  {n} personne{n > 1 ? 's' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="relative">
             <button
               onClick={() => setShowWeekSelector(!showWeekSelector)}
@@ -292,6 +337,34 @@ export default function ShoppingList() {
           </button>
         </div>
       </div>
+
+      {refusEnregistrement && (
+        <p className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <X className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
+          <span>
+            Le réglage n'a pas pu être enregistré. Votre liste n'a pas changé.
+            Réessayez : s'il revient, prévenez votre centre.
+          </span>
+        </p>
+      )}
+
+      {/*
+        Ce que « pour plusieurs personnes » veut dire, et ce que ça ne veut
+        pas dire. Les quantités sont celles de SON assiette, multipliées :
+        de quoi faire les courses, pas une consigne de manger davantage.
+        Sans cette phrase, une cliente qui voit ses quantités doubler peut
+        croire que son programme a changé.
+      */}
+      {personnes > 1 && totalCount > 0 && (
+        <p className="flex items-start gap-2 rounded-2xl border border-mab-filet bg-mab-wash px-4 py-3 text-sm text-ardoise-600">
+          <Users className="mt-0.5 h-4 w-4 flex-shrink-0 text-mab-aqua-texte" aria-hidden="true" />
+          <span>
+            Les quantités sont multipliées par {personnes} pour vos courses.
+            Votre assiette, elle, ne change pas : les portions de vos recettes
+            restent les vôtres.
+          </span>
+        </p>
+      )}
 
       {/* Fermer le dropdown si on clique ailleurs */}
       {showWeekSelector && (

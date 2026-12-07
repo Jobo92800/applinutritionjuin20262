@@ -678,6 +678,71 @@ p('sans fiche V2 : cliente null, rien d\'autre', r.statut === 200 && r.cliente =
         { name: 'Tomates', quantity: 200, unit: 'g', category: 'fruits-legumes' },
       ],
     }]).length === 2);
+
+  /* ---- la liste pour plusieurs personnes ---- */
+
+  const { nombreDePersonnes, PERSONNES_MAX } = await import('../../src/lib/repasPlanifie.ts');
+
+  p('courses : sans argument, rien ne change — une personne',
+    listeDeCourses(semaine, recettes)[0].quantity === 350);
+  p('courses : pour deux, les quantités doublent',
+    listeDeCourses(semaine, recettes, 2)[0].quantity === 700);
+  p('courses : pour quatre, elles quadruplent',
+    listeDeCourses(semaine, recettes, 4)[0].quantity === 1400);
+
+  /*
+    La multiplication ne doit pas défaire le regroupement : trois repas de
+    la même recette restent UNE ligne, pas trois. Un bug qui multiplierait
+    avant d'additionner le ferait encore passer — celui-ci va plus loin et
+    vérifie le total.
+  */
+  const troisFois = listeDeCourses(
+    [{ meals: { a: 'r1', b: 'r1', c: 'r1' } }], recettes, 2,
+  );
+  /* r1 porte 150 g de poulet : trois repas font 450 g, doublés 900 g. */
+  p('courses : le regroupement survit à la multiplication',
+    troisFois.length === 1 && troisFois[0].quantity === 900,
+    JSON.stringify(troisFois));
+
+  /*
+    Le nombre de personnes est borné, et une valeur absurde ne doit jamais
+    vider la liste ni la rendre délirante. Zéro est le cas qui fait mal : il
+    mettrait toutes les quantités à 0 et une cliente partirait faire ses
+    courses avec « 0 g de poulet ».
+  */
+  p('courses : zéro personne est ramené à une, pas à rien',
+    listeDeCourses(semaine, recettes, 0)[0].quantity === 350);
+  p('courses : un nombre négatif aussi',
+    listeDeCourses(semaine, recettes, -3)[0].quantity === 350);
+  p('courses : au-delà du maximum, on plafonne',
+    listeDeCourses(semaine, recettes, 99)[0].quantity === 350 * PERSONNES_MAX);
+  p('courses : une valeur qui n\'est pas un nombre vaut une personne',
+    listeDeCourses(semaine, recettes, NaN)[0].quantity === 350
+    && listeDeCourses(semaine, recettes, undefined)[0].quantity === 350);
+  p('courses : un nombre à virgule est arrondi, pas tronqué',
+    nombreDePersonnes(2.6) === 3 && nombreDePersonnes(2.4) === 2);
+  p('courses : la borne vaut aussi pour le réglage lu dans le profil',
+    nombreDePersonnes(null) === 1 && nombreDePersonnes('3') === 3 && nombreDePersonnes('x') === 1);
+
+  /*
+    Les décimales ne doivent pas déraper — y compris SANS multiplication.
+
+    Ce défaut-là existait avant le réglage du foyer : trois cuillerées de
+    0,1 l posées dans la semaine donnaient « 0.30000000000000004 l » dans la
+    liste de courses, affiché tel quel à la cliente. L'addition seule suffit
+    à le produire, c'est pourquoi le premier contrôle ci-dessous est à une
+    personne.
+  */
+  const RECETTE_HUILE = {
+    id: 'r3',
+    ingredients: [{ name: 'Huile', quantity: 0.1, unit: 'l', category: 'epicerie-salee' }],
+  };
+  const troisCuillerees = [{ meals: { a: 'r3', b: 'r3', c: 'r3' } }];
+  p('courses : pas de dérive en virgule flottante, même à une personne',
+    listeDeCourses(troisCuillerees, [...recettes, RECETTE_HUILE])[0].quantity === 0.3,
+    String(listeDeCourses(troisCuillerees, [...recettes, RECETTE_HUILE])[0].quantity));
+  p('courses : ni après multiplication',
+    listeDeCourses([{ meals: { a: 'r3' } }], [...recettes, RECETTE_HUILE], 3)[0].quantity === 0.3);
 }
 
 /* --------------------------------------------- les rayons de la liste --- */

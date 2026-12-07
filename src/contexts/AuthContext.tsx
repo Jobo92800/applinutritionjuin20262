@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, ReactNode } from 'react
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { oublierLaSemaine } from '../lib/semaineParcours';
 import type { User } from '@supabase/supabase-js';
+import { nombreDePersonnes } from '../lib/repasPlanifie';
 
 interface AuthUser {
   id: string;
@@ -27,6 +28,12 @@ interface AuthUser {
       champ — c'est sans conséquence, le repli s'en charge.
     */
     palier?: 'P1' | 'P2' | 'P3' | 'P4';
+    /*
+      Pour combien de personnes la liste de courses est calculée, de 1 à 4.
+      Absent tant que le script 9 n'est pas passé, ou sur un profil mis en
+      cache avant : `nombreDePersonnes` ramène alors à 1.
+    */
+    foyerPersonnes?: number;
   };
 }
 
@@ -36,6 +43,8 @@ interface AuthContextType {
   register: (email: string, password: string, name: string) => Promise<'success' | 'user_exists' | 'error'>;
   requestPasswordReset: (email: string) => Promise<'success' | 'error'>;
   completeOnboarding: (data: any) => Promise<void>;
+  /** Enregistre le nombre de personnes du foyer (1 à 4). `false` si la base refuse. */
+  definirFoyerPersonnes: (personnes: number) => Promise<boolean>;
   refreshProfile: () => Promise<void>;
   logout: () => Promise<void>;
   isLoading: boolean;
@@ -297,7 +306,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             activityLevel: profile.activity_level,
             metabolism: profile.metabolism,
             dietaryPreferences: profile.dietary_preferences || [],
-            palier: profile.palier || undefined
+            palier: profile.palier || undefined,
+            foyerPersonnes: nombreDePersonnes(profile.foyer_personnes)
           }
         };
 
@@ -570,6 +580,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  /*
+    Le nombre de personnes à table.
+
+    On met l'état local à jour AVANT la base : le réglage change la liste de
+    courses que la cliente regarde, et un aller-retour réseau dans un
+    supermarché peut durer. Si la base refuse, on remet la valeur d'avant et
+    on le dit — plutôt que de laisser l'écran afficher un réglage que le
+    serveur n'a pas.
+  */
+  const definirFoyerPersonnes = async (personnes: number): Promise<boolean> => {
+    if (!user) return false;
+    const valeur = nombreDePersonnes(personnes);
+    const avant = user.profile?.foyerPersonnes;
+
+    const poser = (n: number | undefined) =>
+      setUser((u) => (u ? { ...u, profile: { ...(u.profile || {}), foyerPersonnes: n } } : u));
+
+    poser(valeur);
+    if (!isSupabaseConfigured) return true;
+
+    const { error } = await supabase
+      .from('profiles')
+      .update({ foyer_personnes: valeur })
+      .eq('id', user.id);
+
+    if (error) {
+      console.error('Enregistrement du nombre de personnes refusé :', error);
+      poser(avant);
+      return false;
+    }
+    return true;
+  };
+
   const refreshProfile = async () => {
     try {
       const { data: { user: authUser } } = await supabase.auth.getUser();
@@ -641,6 +684,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       register,
       requestPasswordReset,
       completeOnboarding,
+      definirFoyerPersonnes,
       refreshProfile,
       logout,
       isLoading

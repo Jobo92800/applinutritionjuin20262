@@ -103,16 +103,51 @@ export interface LigneDeCourses {
   category: string;
 }
 
+/*
+  Le nombre de personnes à table, borné.
+
+  Quatre est la limite haute : au-delà, les portions ne sont plus les mêmes
+  pour tout le monde (des enfants, un adolescent) et multiplier devient
+  faux. Un champ libre laisserait aussi passer un 0 ou un 50 tapés par
+  erreur, qui videraient la liste ou la rendraient absurde.
+*/
+export const PERSONNES_MIN = 1;
+export const PERSONNES_MAX = 4;
+
+/** Ramène n'importe quelle valeur dans 1…4, 1 par défaut. */
+export function nombreDePersonnes(valeur: unknown): number {
+  const n = Math.round(Number(valeur));
+  if (!Number.isFinite(n)) return PERSONNES_MIN;
+  return Math.min(PERSONNES_MAX, Math.max(PERSONNES_MIN, n));
+}
+
 /**
  * Les ingrédients de plusieurs journées, additionnés.
  *
  * Deux lignes se confondent quand elles portent le même nom **et** la même
  * unité : « Tomates, 200 g » deux fois donne « Tomates, 400 g ».
+ *
+ * `personnes` multiplie les quantités, pour faire les courses d'un foyer
+ * plutôt que d'une assiette.
+ *
+ * DEUX APPROXIMATIONS ASSUMÉES, parce que ceci est une liste de courses et
+ * non un plan alimentaire :
+ *
+ *  1. Les portions sont celles de la cliente, au Palier que le centre lui a
+ *     fixé. Le conjoint qui mange à côté d'elle n'a pas forcément les mêmes
+ *     besoins : pour un caddie, l'écart est sans conséquence ; pour une
+ *     assiette, il en aurait une. L'écran le dit en toutes lettres.
+ *  2. Deux recettes du catalogue sont des préparations en lot (le granola
+ *     et les barres de céréales, à six portions). Les doubler fait acheter
+ *     de quoi en préparer douze, là où un seul lot suffirait souvent. On
+ *     achète un peu trop de flocons d'avoine ; on ne manque de rien.
  */
 export function listeDeCourses(
   journees: RepasPlanifies[],
   recettes: RecettePlanifiable[],
+  personnes: number = PERSONNES_MIN,
 ): LigneDeCourses[] {
+  const facteur = nombreDePersonnes(personnes);
   const parCle = new Map<string, LigneDeCourses>();
 
   for (const journee of journees) {
@@ -127,5 +162,22 @@ export function listeDeCourses(
     }
   }
 
-  return [...parCle.values()];
+  /*
+    La multiplication vient APRÈS l'addition, et l'arrondi après les deux.
+
+    Multiplier chaque ingrédient puis additionner donnerait le même total en
+    arithmétique exacte, mais pas en virgule flottante. En additionnant
+    d'abord, une seule multiplication par ligne, donc une seule occasion de
+    déraper.
+
+    L'arrondi s'applique même à une personne, car c'est l'addition seule qui
+    dérive : trois cuillerées de 0,1 l affichaient « 0.30000000000000004 l »
+    dans la liste, avant qu'il soit question de multiplier quoi que ce soit.
+    Deux décimales suffisent — aucun ingrédient ne se pèse plus finement que
+    le centième de son unité.
+  */
+  return [...parCle.values()].map((l) => ({
+    ...l,
+    quantity: Math.round(l.quantity * facteur * 100) / 100,
+  }));
 }
