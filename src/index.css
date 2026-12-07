@@ -124,3 +124,19 @@
 .animate-slide-up {
   animation: slide-up 0.3s ease-out;
 }
+
+/*
+  La rangée de filtres qui défile au pouce.
+
+  La barre de défilement est masquée : sur une rangée de pilules haute de
+  40 px, elle en mange un dixième et signale un mécanisme dont personne n'a
+  besoin — le geste est déjà celui qu'on fait partout ailleurs sur mobile.
+  Le défilement lui-même reste entier, souris et clavier compris.
+*/
+.rangee-filante {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.rangee-filante::-webkit-scrollbar {
+  display: none;
+}

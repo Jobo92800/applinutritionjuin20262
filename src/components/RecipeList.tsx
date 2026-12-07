@@ -1,20 +1,30 @@
-import { useState, useEffect } from 'react';
-import { Heart, Clock, Users, ChefHat, Search, Filter, UtensilsCrossed, X } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { Heart, Clock, Users, ChefHat, UtensilsCrossed, X } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 import { Recipe } from '../types';
 import { SemaineParcours, semaineEnCours, respecteLaConsigne, filtreUtile } from '../lib/semaineParcours';
+import { Criteres, CRITERES_VIDES, appliquer, nombreActifs } from '../lib/filtresRecettes';
+import FiltresRecettes from './FiltresRecettes';
 import RecipeModal from './RecipeModal';
 
 interface RecipeListProps {
   onRecipeSelect?: (recipe: Recipe) => void;
 }
 
+/*
+  Le même pictogramme que sur les pilules de filtre.
+
+  C'est tout l'intérêt : la cliente coche 🥣 en haut et retrouve 🥣 sur les
+  cartes. Deux signes différents pour la même chose obligeraient à relire.
+*/
+const PICTO: Record<string, string> = {
+  'Petit-déjeuner': '🥣', 'Déjeuner': '🥗', 'Dîner': '🍽️', 'Collation': '🍎',
+  'Entrée': '🥄', 'Plat principal': '🍲', 'Dessert': '🍮', 'Boisson': '🥤',
+};
+
 export default function RecipeList({ onRecipeSelect }: RecipeListProps) {
   const { recipes, favorites, toggleFavorite } = useData();
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('');
-  const [selectedDifficulty, setSelectedDifficulty] = useState('');
-  const [selectedDietaryPreference, setSelectedDietaryPreference] = useState('');
+  const [criteres, setCriteres] = useState<Criteres>(CRITERES_VIDES);
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
 
   /*
@@ -27,81 +37,55 @@ export default function RecipeList({ onRecipeSelect }: RecipeListProps) {
   useEffect(() => { semaineEnCours().then(setSemaine).catch(() => setSemaine(null)); }, []);
   const consigneActive = !!semaine && filtreUtile(semaine.filtres) && !consigneLevee;
 
-  const categories = [...new Set(recipes.flatMap(recipe => recipe.categories || (recipe.category ? [recipe.category] : [])))];
-  const difficulties = ['facile', 'moyen', 'difficile'];
-  const dietaryPreferences = [
-    'Végétarien',
-    'Végan',
-    'Sans gluten',
-    'Sans lactose',
-    'Sans féculent',
-    'Super-aliments',
-    'Robot de cuisine',
-    'Air Fryer'
-  ];
+  /*
+    La consigne de la semaine s'applique AVANT les filtres de la cliente, et
+    les compteurs des pilules sont calculés sur ce qui reste. Autrement une
+    pilule annoncerait « 12 » et n'en donnerait que 3 : le compte porterait
+    sur un catalogue que l'écran ne montre pas.
+  */
+  const catalogue = useMemo(
+    () => (consigneActive ? recipes.filter(r => respecteLaConsigne(r, semaine!.filtres)) : recipes),
+    [recipes, consigneActive, semaine],
+  );
 
-  const filteredRecipes = recipes.filter(recipe => {
-    const matchesSearch = (recipe.title ?? '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         (recipe.description ?? '').toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCategory = !selectedCategory || (recipe.categories || []).includes(selectedCategory);
-    const matchesDifficulty = !selectedDifficulty || recipe.difficulty === selectedDifficulty;
-    const matchesDietaryPreference = !selectedDietaryPreference ||
-                                   (recipe.dietaryPreferences && recipe.dietaryPreferences.includes(selectedDietaryPreference));
-
-    const matchesSemaine = !consigneActive || respecteLaConsigne(recipe, semaine!.filtres);
-
-    return matchesSearch && matchesCategory && matchesDifficulty && matchesDietaryPreference && matchesSemaine;
-  });
-
-  const getDifficultyColor = (difficulty: string) => {
-    switch (difficulty) {
-      case 'facile': return 'text-green-600 bg-green-100';
-      case 'moyen': return 'text-yellow-600 bg-yellow-100';
-      case 'difficile': return 'text-red-600 bg-red-100';
-      default: return 'text-gray-600 bg-gray-100';
-    }
-  };
-
-  const getCategoryColor = (category: string) => {
-    switch (category) {
-      case 'Petit-déjeuner': return 'text-yellow-700 bg-yellow-100';
-      case 'Déjeuner': return 'text-blue-700 bg-blue-100';
-      case 'Dîner': return 'text-purple-700 bg-purple-100';
-      case 'Collation': return 'text-green-700 bg-green-100';
-      default: return 'text-gray-700 bg-gray-100';
-    }
-  };
+  const resultats = useMemo(
+    () => appliquer(catalogue, criteres, favorites),
+    [catalogue, criteres, favorites],
+  );
 
   const handleRecipeClick = (recipe: Recipe) => {
     setSelectedRecipe(recipe);
     onRecipeSelect?.(recipe);
   };
 
+  const filtre = nombreActifs(criteres) > 0 || criteres.recherche.trim() !== '';
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="titre-1"><b>Recettes</b></h1>
-          <p className="text-gray-600 mt-2">
-            {filteredRecipes.length} recette{filteredRecipes.length > 1 ? 's' : ''}
-            {/* Avec le filtre de la semaine, on dit sur combien on a trié :
-                « 20 sur 43 » se comprend, « 41 recettes » laisse croire à un
-                tri qui n'a pas eu lieu. */}
-            {consigneActive
-              ? ` sur ${recipes.length} pour votre semaine`
-              : ` disponible${filteredRecipes.length > 1 ? 's' : ''}`}
-          </p>
-        </div>
+      <div>
+        <h1 className="titre-1">Recettes</h1>
+        <p className="mt-2 text-ardoise-600">
+          {/*
+            « 20 sur 64 » se comprend ; « 20 recettes » laisse croire que le
+            catalogue en compte vingt. Dès qu'un tri est en cours, on dit sur
+            combien il porte.
+          */}
+          {resultats.length === 0
+            ? 'Aucune recette'
+            : <><span className="font-semibold text-ardoise-800">{resultats.length}</span> recette{resultats.length > 1 ? 's' : ''}</>}
+          {(filtre || consigneActive) && ` sur ${recipes.length}`}
+          {consigneActive && ' pour votre semaine'}
+        </p>
       </div>
 
       {/* La consigne de la semaine, quand l'étape du parcours en porte une. */}
       {semaine && filtreUtile(semaine.filtres) && (
-        <div className={`rounded-2xl border p-4 flex items-start gap-3 ${
-          consigneActive ? 'bg-marine-50 border-marine-200' : 'bg-white border-gray-200'}`}>
-          <UtensilsCrossed className={`w-5 h-5 flex-shrink-0 mt-0.5 ${consigneActive ? 'text-marine-700' : 'text-gray-400'}`} />
-          <div className="flex-1 min-w-0">
+        <div className={`flex items-start gap-3 rounded-2xl border p-4 ${
+          consigneActive ? 'border-marine-200 bg-marine-50' : 'border-mab-filet bg-white'}`}>
+          <UtensilsCrossed className={`mt-0.5 h-5 w-5 flex-shrink-0 ${consigneActive ? 'text-marine-700' : 'text-ardoise-400'}`} />
+          <div className="min-w-0 flex-1">
             <p className="surtitre">Étape {semaine.numero} · {semaine.titre}</p>
-            <p className="text-[15px] leading-7 text-gray-700 mt-1">{semaine.consigne}</p>
+            <p className="mt-1 text-[15px] leading-7 text-ardoise-700">{semaine.consigne}</p>
             {!consigneActive && (
               <button type="button" onClick={() => setConsigneLevee(false)}
                 className="mt-2 text-sm font-semibold text-mab-aqua-texte hover:underline">
@@ -112,141 +96,81 @@ export default function RecipeList({ onRecipeSelect }: RecipeListProps) {
           {consigneActive && (
             <button type="button" onClick={() => setConsigneLevee(true)}
               title="Voir toutes les recettes"
-              className="flex-shrink-0 p-2 rounded-full text-gray-500 hover:bg-white transition-colors">
-              <X className="w-4 h-4" />
+              className="flex-shrink-0 rounded-full p-2 text-ardoise-500 transition-colors hover:bg-white">
+              <X className="h-4 w-4" />
             </button>
           )}
         </div>
       )}
 
-      {/* Search and Filters */}
-      <div className="hidden md:block bg-white rounded-xl p-6 border border-gray-200">
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Rechercher une recette..."
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
+      <FiltresRecettes
+        recettes={catalogue}
+        favoris={favorites}
+        criteres={criteres}
+        onChange={setCriteres}
+        nombreResultats={resultats.length}
+      />
 
-          <select
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
-          >
-            <option value="">Toutes les catégories</option>
-            {categories.map(category => (
-              <option key={category} value={category}>{category}</option>
-            ))}
-          </select>
-
-          <select
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-            value={selectedDifficulty}
-            onChange={(e) => setSelectedDifficulty(e.target.value)}
-          >
-            <option value="">Toutes les difficultés</option>
-            {difficulties.map(difficulty => (
-              <option key={difficulty} value={difficulty} className="capitalize">{difficulty}</option>
-            ))}
-          </select>
-
-          <select
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-            value={selectedDietaryPreference}
-            onChange={(e) => setSelectedDietaryPreference(e.target.value)}
-          >
-            <option value="">Toutes les préférences</option>
-            {dietaryPreferences.map(preference => (
-              <option key={preference} value={preference}>{preference}</option>
-            ))}
-          </select>
-          <button className="flex items-center justify-center space-x-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors">
-            <Filter className="w-4 h-4" />
-            <span>Filtres</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Mobile Search Only */}
-      <div className="md:hidden bg-white rounded-xl p-4 border border-gray-200">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
-          <input
-            type="text"
-            placeholder="Rechercher une recette..."
-            className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </div>
-      </div>
-
-      {/* Recipe Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredRecipes.map((recipe) => (
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {resultats.map((recipe) => (
           <div
             key={recipe.id}
-            className="bg-white rounded-xl border border-gray-200 overflow-hidden hover:border-marine-250 hover:shadow-carte transition-colors duration-200 cursor-pointer"
+            className="cursor-pointer overflow-hidden rounded-2xl border border-mab-filet bg-white
+                       transition-colors duration-200 hover:border-marine-250 hover:shadow-carte"
             onClick={() => handleRecipeClick(recipe)}
           >
             <div className="relative">
-              <img
-                src={recipe.image}
-                alt={recipe.title}
-                className="w-full h-48 object-cover"
-              />
+              <img src={recipe.image} alt={recipe.title} className="h-48 w-full object-cover" />
               <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggleFavorite(recipe.id);
-                }}
-                className="absolute top-4 right-4 p-2 bg-white/90 backdrop-blur-sm rounded-full hover:bg-white transition-colors shadow-carte"
+                onClick={(e) => { e.stopPropagation(); toggleFavorite(recipe.id); }}
+                aria-label={favorites.includes(recipe.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+                className="absolute right-4 top-4 rounded-full bg-white/90 p-2 shadow-carte
+                           backdrop-blur-sm transition-colors hover:bg-white"
               >
-                <Heart
-                  className={`w-5 h-5 ${
-                    favorites.includes(recipe.id)
-                      ? 'text-red-500 fill-current'
-                      : 'text-gray-600'
-                  }`}
-                />
+                <Heart className={`h-5 w-5 ${
+                  favorites.includes(recipe.id) ? 'fill-current text-rose-500' : 'text-ardoise-600'}`} />
               </button>
+              {/*
+                Les étiquettes de la carte sont toutes en aqua.
+
+                Elles étaient colorées une par une — « Dîner » en magenta,
+                « difficile » en rouge. Le magenta est la couleur de
+                l'action : posé sur cinquante cartes, il ne désigne plus
+                rien. Ici l'aqua structure, comme partout ailleurs.
+              */}
               <div className="absolute bottom-4 left-4 flex flex-wrap gap-1">
-                <span className={`px-2 py-1 rounded-full text-xs font-medium capitalize ${getDifficultyColor(recipe.difficulty)}`}>
-                  {recipe.difficulty}
-                </span>
-                {(recipe.categories || []).map((category, index) => (
-                  <span key={index} className={`px-2 py-1 rounded-full text-xs font-medium ${getCategoryColor(category)}`}>
+                {(recipe.categories || []).slice(0, 2).map((category, index) => (
+                  <span key={index}
+                    className="rounded-full bg-white/95 px-2.5 py-1 text-xs font-medium
+                               text-mab-aqua-texte backdrop-blur-sm">
+                    {PICTO[category] && <span aria-hidden="true">{PICTO[category]} </span>}
                     {category}
                   </span>
                 ))}
                 {recipe.dietaryPreferences && recipe.dietaryPreferences.length > 0 && (
-                  <span className="px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">
-                    🌱 {recipe.dietaryPreferences.length} pref.
+                  <span className="rounded-full bg-white/95 px-2.5 py-1 text-xs font-medium
+                                   text-mab-aqua-texte backdrop-blur-sm">
+                    🌱 {recipe.dietaryPreferences.length}
                   </span>
                 )}
               </div>
             </div>
 
             <div className="p-6">
-              <h3 className="text-xl font-semibold text-gray-800 mb-2 line-clamp-1">{recipe.title}</h3>
-              <p className="text-gray-600 text-sm mb-4 line-clamp-2">{recipe.description ?? ''}</p>
+              <h3 className="mb-2 line-clamp-1 text-xl font-semibold text-ardoise-800">{recipe.title}</h3>
+              <p className="mb-4 line-clamp-2 text-sm text-ardoise-600">{recipe.description ?? ''}</p>
 
-              <div className="flex items-center justify-between text-sm text-gray-500">
+              <div className="flex items-center justify-between text-sm text-ardoise-500">
                 <div className="flex items-center space-x-1">
-                  <Clock className="w-4 h-4" />
-                  <span>{recipe.prepTime} min</span>
+                  <Clock className="h-4 w-4" />
+                  <span>{(recipe.prepTime || 0) + (recipe.cookTime || 0)} min</span>
                 </div>
                 <div className="flex items-center space-x-1">
-                  <Users className="w-4 h-4" />
-                  <span>{recipe.servings} portions</span>
+                  <Users className="h-4 w-4" />
+                  <span>{recipe.servings} portion{recipe.servings > 1 ? 's' : ''}</span>
                 </div>
                 <div className="flex items-center space-x-1">
-                  <ChefHat className="w-4 h-4" />
+                  <ChefHat className="h-4 w-4" />
                   <span>{recipe.nutrition.calories} kcal</span>
                 </div>
               </div>
@@ -255,25 +179,32 @@ export default function RecipeList({ onRecipeSelect }: RecipeListProps) {
         ))}
       </div>
 
-      {filteredRecipes.length === 0 && (
-        <div className="text-center py-12">
-          <ChefHat className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-          <h3 className="text-xl font-medium text-gray-500 mb-2">Aucune recette trouvée</h3>
+      {resultats.length === 0 && (
+        <div className="py-12 text-center">
+          <ChefHat className="mx-auto mb-4 h-16 w-16 text-ardoise-300" />
+          <h3 className="mb-2 text-xl font-medium text-ardoise-600">Aucune recette trouvée</h3>
           {consigneActive ? (
             <>
-              <p className="text-gray-500">Aucune recette ne correspond à la fois à votre recherche et à la consigne de la semaine.</p>
-              <button type="button" onClick={() => setConsigneLevee(true)}
-                className="mt-4 rounded-full border border-marine-500 bg-white px-6 py-2.5 font-semibold text-mab-aqua-texte hover:bg-marine-100 transition-colors">
+              <p className="text-ardoise-500">
+                Aucune recette ne correspond à la fois à vos critères et à la consigne de la semaine.
+              </p>
+              <button type="button" onClick={() => setConsigneLevee(true)} className="bouton-second mt-4">
                 Voir toutes les recettes
               </button>
             </>
           ) : (
-            <p className="text-gray-400">Essayez de modifier vos critères de recherche</p>
+            <>
+              <p className="text-ardoise-500">Aucune recette ne porte tous les critères posés.</p>
+              {filtre && (
+                <button type="button" onClick={() => setCriteres(CRITERES_VIDES)} className="bouton-second mt-4">
+                  Effacer les filtres
+                </button>
+              )}
+            </>
           )}
         </div>
       )}
 
-      {/* Recipe Modal */}
       {selectedRecipe && (
         <RecipeModal
           recipe={selectedRecipe}
