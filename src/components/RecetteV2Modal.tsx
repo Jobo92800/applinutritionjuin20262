@@ -13,7 +13,7 @@
   que le script a passés dessus.
 */
 import { useState } from 'react';
-import { X, Save, AlertTriangle, ExternalLink, Lock } from 'lucide-react';
+import { X, Save, AlertTriangle, ExternalLink, Lock, Upload } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 import { Recipe } from '../types';
 import { PALIERS, Palier, CALORIES_DU_PALIER, contenuDuPalier } from '../lib/palier';
@@ -51,9 +51,10 @@ function Etiquettes({ valeurs }: { valeurs?: string[] }) {
 }
 
 export default function RecetteV2Modal({ recipe, isOpen, onClose }: Props) {
-  const { updateRecipe } = useData();
+  const { updateRecipe, uploadRecipeImage } = useData();
   const [palier, setPalier] = useState<Palier>(recipe.palierAffiche || 'P2');
   const [enCours, setEnCours] = useState(false);
+  const [envoiImage, setEnvoiImage] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
 
   const [textes, setTextes] = useState({
@@ -374,16 +375,55 @@ export default function RecetteV2Modal({ recipe, isOpen, onClose }: Props) {
                 />
               </div>
               <div>
-                <label className="block text-sm text-gray-700 mb-1">
-                  Image <span className="text-gray-500">(adresse)</span>
-                </label>
-                <input
-                  type="text"
-                  value={textes.image}
-                  onChange={(e) => setTextes({ ...textes, image: e.target.value })}
-                  placeholder="https://…"
-                  className={champ}
-                />
+                <label className="block text-sm text-gray-700 mb-1">Image</label>
+                {textes.image && (
+                  <img
+                    src={textes.image}
+                    alt=""
+                    className="w-full h-40 object-cover rounded-lg mb-2 border border-gray-200"
+                  />
+                )}
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={textes.image}
+                    onChange={(e) => setTextes({ ...textes, image: e.target.value })}
+                    placeholder="https://… ou importez un fichier"
+                    className={champ}
+                  />
+                  {/*
+                    Le fichier part dans le bucket `recipe-images` de Supabase et
+                    revient sous forme d'adresse publique. Une adresse collée à la
+                    main marche aussi, mais celle d'un générateur d'images expire
+                    au bout de quelques jours : mieux vaut déposer le fichier.
+                  */}
+                  <label className={`flex-shrink-0 flex items-center gap-2 px-3 py-2 rounded-lg text-sm cursor-pointer transition-colors ${
+                    envoiImage ? 'bg-gray-100 text-gray-400' : 'bg-gray-100 hover:bg-gray-200 text-gray-700'}`}>
+                    <Upload className="w-4 h-4" />
+                    {envoiImage ? 'Envoi…' : 'Importer'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={envoiImage}
+                      className="hidden"
+                      onChange={async (e) => {
+                        const fichier = e.target.files?.[0];
+                        if (!fichier) return;
+                        setEnvoiImage(true);
+                        setErreur(null);
+                        try {
+                          const url = await uploadRecipeImage(fichier);
+                          setTextes((t) => ({ ...t, image: url }));
+                        } catch (err: unknown) {
+                          setErreur(err instanceof Error ? err.message : String(err));
+                        } finally {
+                          setEnvoiImage(false);
+                          e.target.value = '';
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
               <div>
                 <label className="block text-sm text-gray-700 mb-1">Le point nutrition</label>
