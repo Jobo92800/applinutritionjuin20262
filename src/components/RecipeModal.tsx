@@ -6,6 +6,10 @@ import { useAuth } from '../contexts/AuthContext';
 import { getNutritionRecommendations } from '../utils/nutritionCalculator';
 import { cibleDuRepas, versionLaPlusProche, choixUtile, type VersionRecette } from '../lib/cibleRepas';
 import { NutritionComplete, TextesRecette, Partenaires, BadgePalier } from './RecetteV2';
+import {
+  PALIERS, Palier, CALORIES_DU_PALIER,
+  contenuDuPalier, nutritionHeritee, ingredientsHerites,
+} from '../lib/palier';
 
 interface RecipeModalProps {
   recipe: Recipe;
@@ -21,6 +25,19 @@ export default function RecipeModal({ recipe, isOpen, onClose, repas }: RecipeMo
   const [selectedVariant, setSelectedVariant] = useState<any>(null);
   /* La cliente a-t-elle choisi elle-même ? Alors on ne la contredit plus. */
   const [choisiParElle, setChoisiParElle] = useState(false);
+
+  /*
+    Le Palier regardé, pour une recette v2.
+
+    Le sien est celui du suivi : c'est lui qui s'ouvre, et lui que portent le
+    calendrier et la liste de courses. Les trois autres sont là pour une
+    raison précise — elle cuisine souvent pour quelqu'un d'autre, dont les
+    besoins ne sont pas les siens. Regarder le Palier de son mari ne change
+    pas le sien : le choix ne vaut que pour cet écran, et l'écran repart
+    toujours du sien à la réouverture.
+  */
+  const [palierChoisi, setPalierChoisi] = useState<Palier | null>(null);
+  useEffect(() => { if (!isOpen) setPalierChoisi(null); }, [isOpen]);
 
   /*
     Quelle version correspond à ses besoins.
@@ -62,8 +79,23 @@ export default function RecipeModal({ recipe, isOpen, onClose, repas }: RecipeMo
 
   if (!isOpen) return null;
 
-  // Utiliser la variante sélectionnée ou la recette originale
-  const currentRecipe = selectedVariant 
+  /* Le Palier affiché : celui qu'elle regarde, à défaut le sien. */
+  const sonPalier = recipe.palierAffiche;
+  const palierVu: Palier | undefined = palierChoisi || sonPalier;
+  const estV2 = recipe.format === 'v2' && !!palierVu;
+
+  // Utiliser le Palier regardé (v2), la variante sélectionnée (v1), ou la recette telle quelle
+  const currentRecipe = estV2
+    ? (() => {
+        const c = contenuDuPalier(recipe.tiers, palierVu!);
+        return {
+          ...recipe,
+          palierAffiche: palierVu!,
+          ingredients: ingredientsHerites(c.ingredients),
+          nutrition: nutritionHeritee(c.nutrition),
+        };
+      })()
+    : selectedVariant
     ? { 
         ...recipe, 
         ingredients: selectedVariant.ingredients,
@@ -136,7 +168,7 @@ export default function RecipeModal({ recipe, isOpen, onClose, repas }: RecipeMo
               <div className="absolute inset-0 bg-gradient-to-t from-mab-encre/80 via-mab-encre/50 to-mab-encre/30" />
               <div className="relative z-10">
                 <div className="flex flex-wrap gap-2 mb-3">
-                  <BadgePalier recipe={recipe} />
+                  <BadgePalier recipe={currentRecipe} />
                   <span className={`px-3 py-1 rounded-full text-sm font-medium capitalize ${getDifficultyColor(recipe.difficulty)}`}>
                     {recipe.difficulty}
                   </span>
@@ -166,6 +198,59 @@ export default function RecipeModal({ recipe, isOpen, onClose, repas }: RecipeMo
 
           {/* Contenu scrollable */}
           <div className="overflow-y-auto max-h-[calc(90vh-320px)]">
+            {/* Sélecteur de Palier — recettes v2 */}
+            {estV2 && (
+              <div className="p-6 border-b border-gray-200 bg-marine-50">
+                <div className="mb-4">
+                  <h2 className="text-lg font-semibold text-gray-800 flex items-center">
+                    <Zap className="w-5 h-5 text-marine-700 mr-2" />
+                    Les quantités
+                  </h2>
+                  <p className="text-sm text-gray-600">
+                    Votre Palier est présélectionné. Les autres sont là si vous
+                    cuisinez pour quelqu'un dont les besoins diffèrent des vôtres.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                  {PALIERS.map((p) => {
+                    const kcal = Math.round(contenuDuPalier(recipe.tiers, p).nutrition.kcal);
+                    const vu = p === palierVu;
+                    const sien = p === sonPalier;
+                    return (
+                      <button
+                        key={p}
+                        onClick={() => setPalierChoisi(p)}
+                        className={`p-4 rounded-lg border-2 transition-all text-left ${
+                          vu ? 'border-marine-500 bg-white' : 'border-gray-200 hover:border-gray-300'
+                        }`}
+                      >
+                        {sien && (
+                          <span className="mb-1.5 inline-block rounded-full bg-marine-700 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-white">
+                            Adaptée à vos besoins
+                          </span>
+                        )}
+                        <div className="text-sm font-medium text-gray-800 mb-1">
+                          Palier {p.replace('P', '')}
+                        </div>
+                        <div className="text-lg font-bold text-marine-700">{kcal} kcal</div>
+                        <div className="text-xs text-gray-600">
+                          Pour {CALORIES_DU_PALIER[p].toLocaleString('fr-FR')} kcal par jour
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {palierChoisi && palierChoisi !== sonPalier && (
+                  <p className="mt-3 text-sm text-gray-600">
+                    Vous regardez un autre Palier que le vôtre. Votre calendrier et
+                    votre liste de courses gardent le vôtre.
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* Sélecteur de variantes */}
             {recipe.variants && recipe.variants.length > 0 && (
               <div className="p-6 border-b border-gray-200 bg-marine-50">
@@ -330,9 +415,9 @@ export default function RecipeModal({ recipe, isOpen, onClose, repas }: RecipeMo
                 reste alors exactement celui d'avant.
               */}
               <div className="lg:col-span-2">
-                <NutritionComplete recipe={recipe} />
-                <TextesRecette recipe={recipe} />
-                <Partenaires recipe={recipe} />
+                <NutritionComplete recipe={currentRecipe} />
+                <TextesRecette recipe={currentRecipe} />
+                <Partenaires recipe={currentRecipe} />
               </div>
             </div>
 
