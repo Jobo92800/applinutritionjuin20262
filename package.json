@@ -12,7 +12,7 @@
     "test:parcours": "node tests/parcours/run.mjs",
     "test:recettes": "node tests/recettes/run.mjs",
     "dev:banc": "BANC_UI=1 node tests/parcours/serveur.mjs",
-    "test:sql": "node tests/recettes/sql.mjs"
+    "test:sql": "node tests/sql/run.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.108.2",

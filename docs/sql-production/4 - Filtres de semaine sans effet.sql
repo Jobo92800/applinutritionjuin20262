@@ -17,6 +17,13 @@
 --  connaître le moment du repas, ce qu'un filtre de recettes ignore. La
 --  phrase, elle, le dit très bien.
 --
+--  CE QUI A CHANGE DEPUIS (7 decembre 2026)
+--  Les deux premieres recettes v2 sont une Entree et un Dessert/Collation.
+--  Elles ne portent aucune des trois categories du filtre : elles sont donc
+--  les SEULES que ce filtre ecarte vraiment. Un filtre cense ne rien trier
+--  qui ne retient que les nouveautes hors de la liste : c'est l'inverse de
+--  ce qu'on veut, et la raison de passer ce script maintenant.
+--
 --  CE QUE LE SCRIPT FAIT
 --  Il vide le filtre de ces étapes-là, et **garde leur consigne**. Côté
 --  application, la carte affiche alors la consigne seule, sous le titre

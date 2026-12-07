@@ -31,6 +31,9 @@ SQL comme le 6.
 Avant de passer un script en production, `npm run test:sql` le rejoue sur un
 vrai PostgreSQL (PGlite, en mémoire) à partir du schéma de la v1 : il attrape
 les erreurs de type et de contrainte sans toucher à la base de production.
+Chaque script y tourne dans une session neuve, comme un Run dans l'éditeur
+SQL, et chacun est rejoué une seconde fois pour vérifier qu'il ne change plus
+rien.
 
 Deux pièges déjà rencontrés :
 
