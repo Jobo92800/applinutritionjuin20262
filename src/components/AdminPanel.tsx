@@ -5,6 +5,7 @@ import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
 import { Recipe, Podcast } from '../types';
 import RecipeFormModal from './RecipeFormModal';
+import RecetteV2Modal from './RecetteV2Modal';
 import PodcastFormModal from './PodcastFormModal';
 import MessagesPanel from './MessagesPanel';
 import NotificationsPanel from './NotificationsPanel';
@@ -67,7 +68,18 @@ export default function AdminPanel() {
     );
   }
 
+  /*
+    Une recette v2 n'ouvre pas le formulaire de la v1 : celui-ci ne connaît
+    qu'un jeu d'ingrédients, elle en a quatre. Elle a son propre écran, qui
+    sert d'abord à la relire Palier par Palier.
+  */
+  const [recetteV2, setRecetteV2] = useState<Recipe | null>(null);
+
   const handleEditRecipe = (recipe: Recipe) => {
+    if (recipe.format === 'v2') {
+      setRecetteV2(recipe);
+      return;
+    }
     setEditingRecipe(recipe);
     setShowRecipeForm(true);
   };
@@ -266,7 +278,7 @@ export default function AdminPanel() {
                     {recipe.format === 'v2' && (
                       <div className="mb-2 text-xs bg-marine-50 border border-marine-150 rounded px-2 py-1.5">
                         <label className="block text-gray-600 mb-1">
-                          Format v2 — ses 4 Paliers se modifient dans le classeur, puis se réimportent.
+                          Format v2 — « Relire » ouvre les 4 Paliers. Grammages et nutrition se modifient dans le classeur.
                         </label>
                         {/*
                           Le seul levier dont l'administration a besoin ici :
@@ -297,14 +309,13 @@ export default function AdminPanel() {
                     <div className="flex space-x-2">
                       <button 
                         onClick={() => handleEditRecipe(recipe)}
-                        disabled={recipe.format === 'v2'}
                         title={recipe.format === 'v2'
-                          ? "Cette recette a 4 Paliers : elle se modifie dans le classeur, puis se réimporte."
+                          ? "Relire la recette Palier par Palier, et corriger ses textes."
                           : undefined}
-                        className="flex-1 flex items-center justify-center space-x-1 bg-marine-700 text-white px-3 py-2 rounded text-sm hover:bg-marine-800 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed"
+                        className="flex-1 flex items-center justify-center space-x-1 bg-marine-700 text-white px-3 py-2 rounded text-sm hover:bg-marine-800 transition-colors"
                       >
                         <Edit className="w-3 h-3" />
-                        <span>Modifier</span>
+                        <span>{recipe.format === 'v2' ? 'Relire' : 'Modifier'}</span>
                       </button>
                       <button
                         onClick={() => {
@@ -451,6 +462,14 @@ export default function AdminPanel() {
           recipe={editingRecipe}
           isOpen={showRecipeForm}
           onClose={handleCloseRecipeForm}
+        />
+      )}
+
+      {recetteV2 && (
+        <RecetteV2Modal
+          recipe={recetteV2}
+          isOpen={true}
+          onClose={() => setRecetteV2(null)}
         />
       )}
 
