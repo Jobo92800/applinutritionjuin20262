@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, CreditCard as Edit, Trash2, Clock, Users, GripVertical, MessageCircle, Bell, Headphones } from 'lucide-react';
+import { Plus, CreditCard as Edit, Trash2, Clock, Users, GripVertical, MessageCircle, Bell, Headphones, Images } from 'lucide-react';
 import { adminParcoursApi } from '../lib/parcoursApi';
 import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
@@ -11,6 +11,7 @@ import MessagesPanel from './MessagesPanel';
 import NotificationsPanel from './NotificationsPanel';
 import ClientesPanel from './ClientesPanel';
 import FichesPdfImport from './FichesPdfImport';
+import ImagesEnLot from './ImagesEnLot';
 
 export default function AdminPanel() {
   const {
@@ -24,7 +25,7 @@ export default function AdminPanel() {
     updateRecipe,
   } = useData();
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<'recipes' | 'podcasts' | 'clientes' | 'messages' | 'notifications'>('recipes');
+  const [activeTab, setActiveTab] = useState<'recipes' | 'images' | 'podcasts' | 'clientes' | 'messages' | 'notifications'>('recipes');
   const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null);
   const [editingPodcast, setEditingPodcast] = useState<Podcast | null>(null);
   const [showRecipeForm, setShowRecipeForm] = useState(false);
@@ -186,6 +187,22 @@ export default function AdminPanel() {
               Recettes ({recipes.length})
             </button>
             <button
+              onClick={() => setActiveTab('images')}
+              className={`px-6 py-4 font-medium text-sm flex items-center space-x-2 ${
+                activeTab === 'images'
+                  ? 'border-b-2 border-green-500 text-green-600 bg-green-50'
+                  : 'text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              <Images className="w-4 h-4" />
+              <span>Photos</span>
+              {recipes.filter((r) => !r.image).length > 0 && (
+                <span className="ml-1 rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-xs">
+                  {recipes.filter((r) => !r.image).length} sans photo
+                </span>
+              )}
+            </button>
+            <button
               onClick={() => setActiveTab('podcasts')}
               className={`px-6 py-4 font-medium text-sm ${
                 activeTab === 'podcasts'
@@ -333,6 +350,8 @@ export default function AdminPanel() {
               </div>
             </div>
           )}
+
+          {activeTab === 'images' && <ImagesEnLot />}
 
           {activeTab === 'podcasts' && (
             <div className="space-y-6">

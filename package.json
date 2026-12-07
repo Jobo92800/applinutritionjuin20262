@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "test:parcours": "node tests/parcours/run.mjs",
     "test:recettes": "node tests/recettes/run.mjs",
+    "test:images": "node tests/recettes/images.mjs",
     "dev:banc": "BANC_UI=1 node tests/parcours/serveur.mjs",
     "test:sql": "node tests/sql/run.mjs"
   },
