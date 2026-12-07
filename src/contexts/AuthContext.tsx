@@ -20,6 +20,13 @@ interface AuthUser {
     activityLevel?: 'faible' | 'moderee' | 'elevee';
     metabolism?: 'normal' | 'ralentissement';
     dietaryPreferences?: string[];
+    /*
+      Le Palier fixé en centre. Vide tant que personne ne l'a renseigné : les
+      écrans le déduisent alors des besoins journaliers (voir lib/palier).
+      Les profils gardés en cache local d'avant la bascule n'ont pas ce
+      champ — c'est sans conséquence, le repli s'en charge.
+    */
+    palier?: 'P1' | 'P2' | 'P3' | 'P4';
   };
 }
 
@@ -289,7 +296,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             age: profile.age,
             activityLevel: profile.activity_level,
             metabolism: profile.metabolism,
-            dietaryPreferences: profile.dietary_preferences || []
+            dietaryPreferences: profile.dietary_preferences || [],
+            palier: profile.palier || undefined
           }
         };
 

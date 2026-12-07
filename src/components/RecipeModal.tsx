@@ -5,6 +5,7 @@ import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
 import { getNutritionRecommendations } from '../utils/nutritionCalculator';
 import { cibleDuRepas, versionLaPlusProche, choixUtile, type VersionRecette } from '../lib/cibleRepas';
+import { NutritionComplete, TextesRecette, Partenaires, BadgePalier } from './RecetteV2';
 
 interface RecipeModalProps {
   recipe: Recipe;
@@ -135,6 +136,7 @@ export default function RecipeModal({ recipe, isOpen, onClose, repas }: RecipeMo
               <div className="absolute inset-0 bg-gradient-to-t from-mab-encre/80 via-mab-encre/50 to-mab-encre/30" />
               <div className="relative z-10">
                 <div className="flex flex-wrap gap-2 mb-3">
+                  <BadgePalier recipe={recipe} />
                   <span className={`px-3 py-1 rounded-full text-sm font-medium capitalize ${getDifficultyColor(recipe.difficulty)}`}>
                     {recipe.difficulty}
                   </span>
@@ -263,10 +265,28 @@ export default function RecipeModal({ recipe, isOpen, onClose, repas }: RecipeMo
                     <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
                       <div className="flex items-center space-x-3">
                         <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                        <span className="font-medium text-gray-800">{ingredient.name}</span>
+                        <span className="font-medium text-gray-800">
+                          {ingredient.name}
+                          {/* La marque partenaire, cliquable, juste après le nom. */}
+                          {ingredient.partner && (
+                            <> (<a
+                              href={ingredient.partner.link}
+                              target="_blank"
+                              rel="noopener noreferrer sponsored"
+                              className="text-marine-700 underline hover:text-marine-900"
+                            >{ingredient.partner.label}</a>)</>
+                          )}
+                        </span>
                       </div>
-                      <span className="text-gray-600 font-medium">
+                      <span className="text-gray-600 font-medium text-right">
                         {ingredient.quantity} {ingredient.unit}
+                        {/* Le poids pesé reste la référence ; l'équivalent ménager
+                            est là pour qu'elle puisse cuisiner sans balance. */}
+                        {ingredient.household && (
+                          <span className="block text-xs text-gray-500 font-normal">
+                            {ingredient.household}
+                          </span>
+                        )}
                       </span>
                     </div>
                   ))}
@@ -288,11 +308,31 @@ export default function RecipeModal({ recipe, isOpen, onClose, repas }: RecipeMo
                         {index + 1}
                       </div>
                       <div className="flex-1 pt-1">
-                        <p className="text-gray-700 leading-relaxed">{step}</p>
+                        <p className="text-gray-700 leading-relaxed">
+                          {step}
+                          {recipe.stepsDetails?.[index]?.partner && (
+                            <> (<a
+                              href={recipe.stepsDetails[index]!.partner!.link}
+                              target="_blank"
+                              rel="noopener noreferrer sponsored"
+                              className="text-marine-700 underline hover:text-marine-900"
+                            >{recipe.stepsDetails[index]!.partner!.label}</a>)</>
+                          )}
+                        </p>
                       </div>
                     </div>
                   ))}
                 </div>
+              </div>
+
+              {/*
+                Ce que le format v2 ajoute. Muet sur une recette v1 : l'écran
+                reste alors exactement celui d'avant.
+              */}
+              <div className="lg:col-span-2">
+                <NutritionComplete recipe={recipe} />
+                <TextesRecette recipe={recipe} />
+                <Partenaires recipe={recipe} />
               </div>
             </div>
 

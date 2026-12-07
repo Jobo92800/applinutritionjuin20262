@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test:parcours": "node tests/parcours/run.mjs",
+    "test:recettes": "node tests/recettes/run.mjs",
     "dev:banc": "BANC_UI=1 node tests/parcours/serveur.mjs"
   },
   "dependencies": {

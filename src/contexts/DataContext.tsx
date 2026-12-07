@@ -7,6 +7,117 @@ import { computeStreaks, computeEarnedBadgeIds, Streaks } from '../utils/achieve
 import { listeDeCourses } from '../lib/repasPlanifie';
 import { CELEBRATION_BADGES } from '../lib/fonctionnalites';
 import { isoLocal, lundiDeLaSemaine } from '../lib/dateLocale';
+import {
+  Palier, palierDeLaCliente, contenuDuPalier, nutritionHeritee, ingredientsHerites,
+} from '../lib/palier';
+import { getNutritionRecommendations } from '../utils/nutritionCalculator';
+
+/*
+  Une ligne de la table `recipes` traduite pour l'application.
+
+  Deux formats cohabitent. Une recette v1 se lit comme avant. Une recette v2
+  n'a pas d'ingrédients ni de nutrition à elle : elle en a quatre jeux, un par
+  Palier. On recopie donc le Palier de la cliente dans les champs hérités —
+  `ingredients`, `nutrition` — pour que la liste, le calendrier, le suivi et
+  la liste de courses continuent de fonctionner sans être réécrits. Les huit
+  valeurs complètes et les codes Ciqual restent disponibles dans `tiers`, pour
+  les écrans qui savent les afficher.
+
+  Les variantes restent vides en v2, volontairement : le Palier est fixé en
+  centre, ce n'est pas un menu déroulant qu'on offre à la cliente.
+*/
+/*
+  Les colonnes du format v2, prêtes à écrire.
+
+  **Seuls les champs réellement fournis sortent d'ici.** Une mise à jour
+  partielle — changer le statut d'une recette, par exemple — ne doit pas
+  emporter avec elle des `null` sur les Paliers, les filtres et le reste :
+  ce serait vider la recette en croyant la publier.
+
+  Rendues vides pour une recette v1 : la table garde alors ses valeurs par
+  défaut (`format` = 'v1', `status` = 'publiée') et rien ne change pour elle.
+*/
+function champsV2(recipe: Partial<Recipe>, creation = false): Record<string, any> {
+  if (recipe.format !== 'v2') return {};
+
+  const out: Record<string, any> = { format: 'v2' };
+  const poser = (colonne: string, valeur: any, parDefaut?: any) => {
+    if (valeur !== undefined) out[colonne] = valeur;
+    else if (creation && parDefaut !== undefined) out[colonne] = parDefaut;
+  };
+
+  poser('reference', recipe.reference);
+  poser('status', recipe.status, 'brouillon');
+  poser('access', recipe.access, 'essentiel');
+  poser('cook_time', recipe.cookTime === undefined ? undefined : Number(recipe.cookTime) || 0, 0);
+  poser('calibration_meal', recipe.calibrationMeal);
+  poser('tiers', recipe.tiers);
+  poser('filters', recipe.filters);
+  poser('bioportrait', recipe.bioportrait);
+  poser('nutrition_point', recipe.nutritionPoint);
+  poser('micronutrient_highlights', recipe.micronutrientHighlights);
+  poser('pro_note', recipe.proNote);
+  poser('partner_products', recipe.partnerProducts);
+  poser('controle', recipe.controle);
+
+  /* Les étapes v2 gardent leur lien partenaire. */
+  if (recipe.stepsDetails !== undefined) out.steps = recipe.stepsDetails;
+  else if (recipe.steps !== undefined) {
+    out.steps = recipe.steps.map((s) => ({ text: String(s), partner: null }));
+  }
+
+  return out;
+}
+
+function recetteDepuisLaBase(row: any, palier: Palier): Recipe {
+  const estV2 = row.format === 'v2';
+  const contenu = estV2 ? contenuDuPalier(row.tiers, palier) : null;
+
+  /* Les étapes v2 sont des objets (texte + lien partenaire), celles de la v1
+     de simples chaînes. On garde les deux formes : le texte seul pour les
+     anciens écrans, l'objet complet pour celui de la recette. */
+  const etapesBrutes: any[] = Array.isArray(row.steps) ? row.steps : [];
+  const stepsDetails = etapesBrutes.map((e) =>
+    typeof e === 'string' ? { text: e, partner: null } : { text: String(e?.text || ''), partner: e?.partner || null },
+  );
+
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description || '',
+    image: row.image || '',
+    difficulty: row.difficulty,
+    prepTime: row.prep_time,
+    servings: row.servings,
+    categories: row.categories || (row.category ? [row.category] : []),
+    dietaryPreferences: estV2 ? (row.filters?.exclusions || []) : (row.dietary_preferences || []),
+    ingredients: contenu ? ingredientsHerites(contenu.ingredients) : (row.ingredients || []),
+    steps: stepsDetails.map((e) => e.text),
+    nutrition: contenu
+      ? nutritionHeritee(contenu.nutrition)
+      : (row.nutrition || { calories: 0, protein: 0, carbs: 0, fat: 0 }),
+    variants: estV2 ? [] : (row.variants || []),
+    createdBy: row.created_by || '',
+    createdAt: row.created_at,
+
+    reference: row.reference || undefined,
+    format: row.format || 'v1',
+    status: row.status || 'publiée',
+    access: row.access || 'essentiel',
+    cookTime: row.cook_time ?? undefined,
+    calibrationMeal: row.calibration_meal || undefined,
+    tiers: row.tiers || undefined,
+    filters: row.filters || undefined,
+    bioportrait: row.bioportrait || undefined,
+    nutritionPoint: row.nutrition_point || undefined,
+    micronutrientHighlights: row.micronutrient_highlights || undefined,
+    proNote: row.pro_note || undefined,
+    partnerProducts: row.partner_products || undefined,
+    controle: row.controle || undefined,
+    stepsDetails,
+    palierAffiche: estV2 ? palier : undefined,
+  };
+}
 
 interface DataContextType {
   recipes: Recipe[];
@@ -395,25 +506,32 @@ export function DataProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      const formattedRecipes: Recipe[] = data.map((recipe: any) => ({
-        id: recipe.id,
-        title: recipe.title,
-        description: recipe.description || '',
-        image: recipe.image || '',
-        difficulty: recipe.difficulty,
-        prepTime: recipe.prep_time,
-        servings: recipe.servings,
-        categories: recipe.categories || (recipe.category ? [recipe.category] : []),
-        dietaryPreferences: recipe.dietary_preferences || [],
-        ingredients: recipe.ingredients || [],
-        steps: recipe.steps || [],
-        nutrition: recipe.nutrition || { calories: 0, protein: 0, carbs: 0, fat: 0 },
-        variants: recipe.variants || [],
-        createdBy: recipe.created_by || '',
-        createdAt: recipe.created_at
-      }));
+      /*
+        Le Palier de la cliente, décidé une fois pour toute la liste. Celui que
+        le centre a fixé l'emporte ; sinon on le déduit de ses besoins
+        journaliers, que l'application calcule déjà.
+      */
+      const profil = user?.profile || {};
+      const caloriesJournee = getNutritionRecommendations({
+        gender: profil.gender || 'femme',
+        age: profil.age || '31-70',
+        activityLevel: profil.activityLevel || 'moderee',
+        metabolism: profil.metabolism || 'normal',
+      }).dailyTargets.calories;
+      const palier = palierDeLaCliente(profil.palier, caloriesJournee);
 
-      setRecipes(formattedRecipes);
+      /*
+        Une recette non publiée ne doit pas atteindre l'écran d'une cliente.
+        La base le refuse déjà (politique de lecture sur `status`) ; on le
+        refait ici parce que l'administratrice, elle, reçoit bien tout, et
+        qu'un écran client monté avec son compte ne doit pas pour autant
+        afficher les brouillons.
+      */
+      const visibles = user?.role === 'admin'
+        ? data
+        : data.filter((row: any) => (row.status || 'publiée') === 'publiée');
+
+      setRecipes(visibles.map((row: any) => recetteDepuisLaBase(row, palier)));
     } catch (error) {
       console.error('[DataContext] Exception loading recipes:', error);
       setRecipes([]);
@@ -892,7 +1010,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
         nutrition: cleanedNutrition,
         dietary_preferences: cleanedDietaryPreferences,
         variants: recipe.variants || [],
-        created_by: user?.id
+        created_by: user?.id,
+        ...champsV2(recipe, true),
       };
 
       const { error } = await supabase
@@ -920,7 +1039,27 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
 
     try {
-      const updateData: any = {};
+      /*
+        Une recette v2 ne s'édite pas par les champs de la v1.
+
+        Ses ingrédients et sa nutrition visibles dans l'application ne sont
+        qu'une projection du Palier de la cliente : les réécrire dans les
+        colonnes de la v1 ne toucherait pas aux Paliers, et donnerait
+        l'illusion d'avoir modifié la recette. Tant que le formulaire
+        d'administration ne connaît pas les 4 Paliers, on refuse franchement
+        plutôt que d'enregistrer dans le vide.
+      */
+      const existante = recipes.find((r) => r.id === id);
+      const toucheAuxChampsV1 =
+        recipe.ingredients !== undefined || recipe.nutrition !== undefined || recipe.variants !== undefined;
+      if (existante?.format === 'v2' && recipe.format !== 'v2' && toucheAuxChampsV1) {
+        throw new Error(
+          "Cette recette est au format v2 : ses ingrédients et ses valeurs se modifient par Palier, " +
+          "pas par les champs de l'ancien formulaire.",
+        );
+      }
+
+      const updateData: any = { ...champsV2(recipe) };
       
       if (recipe.title !== undefined) updateData.title = String(recipe.title || '');
       if (recipe.description !== undefined) updateData.description = String(recipe.description || '');

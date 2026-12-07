@@ -1,3 +1,5 @@
+import type { Palier, Paliers } from '../lib/palier';
+
 export interface User {
   id: string;
   email: string;
@@ -30,6 +32,100 @@ export interface Recipe {
   variants?: RecipeVariant[];
   createdBy: string;
   createdAt: string;
+
+  /*
+    Format v2 (décembre 2026). Tout ce qui suit est absent des 42 recettes de
+    la v1, d'où les points d'interrogation : les deux formats cohabitent le
+    temps que le catalogue soit refait.
+
+    Les champs hérités au-dessus (`ingredients`, `nutrition`) restent remplis
+    pour une recette v2 : DataContext y recopie le Palier de la cliente, pour
+    que les écrans qui ne connaissent que la v1 continuent de fonctionner.
+  */
+  /** « REC-0001 » : la référence du template, stable d'un import à l'autre. */
+  reference?: string;
+  format?: FormatRecette;
+  /** Une recette n'est visible par les clientes qu'une fois « publiée ». */
+  status?: StatutRecette;
+  access?: 'essentiel' | 'premium';
+  /** Le temps total s'obtient en ajoutant `prepTime`. */
+  cookTime?: number;
+  /** Le repas qui fixe la cible des Paliers. */
+  calibrationMeal?: string;
+  /** Les 4 listes d'ingrédients et leurs 8 valeurs nutritionnelles. */
+  tiers?: Paliers;
+  filters?: FiltresRecette;
+  /** Invisible pour la cliente : sert à remonter ses recettes en premier. */
+  bioportrait?: BioPortraitRecette;
+  nutritionPoint?: string;
+  micronutrientHighlights?: AtoutMicronutritionnel[];
+  proNote?: string;
+  /** Porte la mention « Collaboration commerciale », obligatoire. */
+  partnerProducts?: ProduitPartenaire[];
+  controle?: ControleRecette;
+
+  /**
+   * Les étapes avec leur lien partenaire éventuel. `steps` garde le texte
+   * seul, pour les écrans qui ne savent lire qu'une liste de chaînes.
+   */
+  stepsDetails?: EtapeRecette[];
+
+  /** Le Palier sur lequel les champs hérités ont été remplis. */
+  palierAffiche?: Palier;
+}
+
+export interface LienPartenaire {
+  label: string;
+  brand: string;
+  link: string;
+}
+
+export interface EtapeRecette {
+  text: string;
+  partner: LienPartenaire | null;
+}
+
+export type FormatRecette = 'v1' | 'v2';
+export type StatutRecette = 'brouillon' | 'calculée' | 'validée Flora' | 'publiée';
+
+export interface FiltresRecette {
+  exclusions: string[];
+  /** Calculé sur le temps total : Express, 30 min, Plus de 30 min. */
+  time: string;
+  budget: string;
+  batchCooking: boolean;
+  takeAway: boolean;
+  seasons: string[];
+  cookingModes: string[];
+  themes: string[];
+}
+
+export interface BioPortraitRecette {
+  terrains: string[];
+  profils: string[];
+  /** Pour Flora et les thérapeutes. Jamais affichée aux clientes. */
+  internalNote: string;
+}
+
+export interface AtoutMicronutritionnel {
+  nutrient: string;
+  /** « source de » et « riche en » n'ont le droit d'apparaître qu'au seuil légal. */
+  claim: string;
+  checkedOn: string;
+}
+
+export interface ProduitPartenaire {
+  brand: string;
+  promo: string;
+  disclosure: string;
+}
+
+export interface ControleRecette {
+  ecart_cible?: Record<string, string>;
+  controle_atwater?: Record<string, string>;
+  valeurs_manquantes?: string[];
+  conversions_cru_cuit_a_signaler?: string[];
+  ecarts_entre_bases?: string[];
 }
 
 export interface RecipeVariant {
@@ -51,6 +147,13 @@ export interface Ingredient {
   name: string;
   quantity: number;
   unit: string;
+  /*
+    Format v2 seulement. L'équivalent ménager (« 1 belle tranche ») s'affiche
+    à côté du grammage : personne ne pèse 150 g de potimarron au réveil. Il
+    reste hors du nom, parce que la liste de courses additionne sur le nom.
+  */
+  household?: string;
+  partner?: LienPartenaire | null;
   category: 'fruits-legumes' | 'boucherie-charcuterie' | 'poisson' | 'produits-laitiers' | 'epicerie-salee' | 'epicerie-sucree' | 'boisson' | 'surgeles' | 'boulangerie-patisserie' | 'bio-dietetique' | 'condiments-assaisonnements' | 'complements-alimentaires';
 }
 

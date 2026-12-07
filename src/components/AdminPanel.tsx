@@ -19,7 +19,8 @@ export default function AdminPanel() {
     deleteRecipe,
     deletePodcast,
     updatePodcastOrder,
-    refreshPodcasts
+    refreshPodcasts,
+    updateRecipe,
   } = useData();
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<'recipes' | 'podcasts' | 'clientes' | 'messages' | 'notifications'>('recipes');
@@ -256,10 +257,51 @@ export default function AdminPanel() {
                         <span>{recipe.servings}</span>
                       </span>
                     </div>
+                    {/*
+                      Une recette v2 porte 4 Paliers. Ce formulaire n'en
+                      connaît qu'un seul jeu d'ingrédients : l'ouvrir ferait
+                      croire qu'on modifie la recette alors qu'on écrirait à
+                      côté. Tant qu'il ne sait pas les éditer, on le dit.
+                    */}
+                    {recipe.format === 'v2' && (
+                      <div className="mb-2 text-xs bg-marine-50 border border-marine-150 rounded px-2 py-1.5">
+                        <label className="block text-gray-600 mb-1">
+                          Format v2 — ses 4 Paliers se modifient dans le classeur, puis se réimportent.
+                        </label>
+                        {/*
+                          Le seul levier dont l'administration a besoin ici :
+                          une recette reste invisible pour les clientes tant
+                          qu'elle n'est pas « publiée ». C'est ce qui permet à
+                          Flora de relire avant que quiconque ne la voie.
+                        */}
+                        <select
+                          value={recipe.status || 'brouillon'}
+                          onChange={(e) => {
+                            const statut = e.target.value as Recipe['status'];
+                            if (statut === 'publiée' &&
+                                !confirm(`Publier « ${recipe.title} » ? Elle sera visible par toutes les clientes.`)) {
+                              return;
+                            }
+                            updateRecipe(recipe.id, { format: 'v2', status: statut })
+                              .catch((err: unknown) => alert(err instanceof Error ? err.message : String(err)));
+                          }}
+                          className="w-full rounded border border-gray-300 px-2 py-1 text-xs"
+                        >
+                          <option value="brouillon">Brouillon — invisible</option>
+                          <option value="calculée">Calculée — invisible</option>
+                          <option value="validée Flora">Validée Flora — invisible</option>
+                          <option value="publiée">Publiée — visible par les clientes</option>
+                        </select>
+                      </div>
+                    )}
                     <div className="flex space-x-2">
                       <button 
                         onClick={() => handleEditRecipe(recipe)}
-                        className="flex-1 flex items-center justify-center space-x-1 bg-marine-700 text-white px-3 py-2 rounded text-sm hover:bg-marine-800 transition-colors"
+                        disabled={recipe.format === 'v2'}
+                        title={recipe.format === 'v2'
+                          ? "Cette recette a 4 Paliers : elle se modifie dans le classeur, puis se réimporte."
+                          : undefined}
+                        className="flex-1 flex items-center justify-center space-x-1 bg-marine-700 text-white px-3 py-2 rounded text-sm hover:bg-marine-800 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed"
                       >
                         <Edit className="w-3 h-3" />
                         <span>Modifier</span>
