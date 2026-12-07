@@ -16,7 +16,7 @@ rejouables, et tous se terminent par un tableau avant/après où la colonne
 | — | Correction recettes | 34 noms d'ingrédient avec une espace en trop (qui dédoublaient les lignes de courses), 6 noms de variante, 7 `targetCalories` faux, le Bibimbap à 178 g de glucides au lieu de 17, et la recette de test `sfdgsdfg` visible par les clientes. | 21 oct. 2026 |
 | 3 | Sauce soja vers tamari | Cinq recettes annonçaient « Sans gluten » en contenant de la sauce soja, qui est brassée avec du blé. Passe l'ingrédient au tamari et réécrit les étapes. | 22 oct. 2026 |
 | 4 | Filtres de semaine sans effet | Trois étapes portaient un filtre fait uniquement de catégories de repas : il laissait passer 41 recettes sur 43, donc ne triait rien. Les vide en gardant leur consigne. | à passer |
-| 5 | Recettes au format v2 | Ajoute à `recipes` les colonnes des 4 Paliers (nutrition complète, codes Ciqual, nouveaux filtres, statut, référence) et `profiles.palier`. N'enlève rien : les 42 recettes de la v1 continuent de s'afficher. Une recette non publiée cesse de sortir de la base. | à passer |
+| 5 | Recettes au format v2 | Ajoute à `recipes` les colonnes des 4 Paliers (nutrition complète, codes Ciqual, nouveaux filtres, statut, référence) et `profiles.palier`. N'enlève rien : les 42 recettes de la v1 continuent de s'afficher. Une recette non publiée cesse de sortir de la base. | **passé le 7 déc. 2026** |
 | 6 | Deux premières recettes v2 | Les deux recettes d'essai de Flora (velouté de potimarron, pomme poêlée). Elles entrent au statut « calculée » : invisibles pour les clientes tant que Flora ne les a pas validées. **À passer après le 5.** | à passer |
 
 ## Pour ajouter d'autres recettes v2
@@ -27,6 +27,12 @@ main : `../recettes/importer-recettes.py` les vérifie puis en fait un script
 SQL comme le 6.
 
     python3 docs/recettes/importer-recettes.py mes-recettes.json
+
+Trois colonnes de `recipes` sont des tableaux de texte Postgres (`text[]`) et
+non du jsonb : `categories`, `dietary_preferences` et `steps`. Leur envoyer du
+jsonb fait échouer l'insertion entière (`ERROR 42804`). Le script d'import s'en
+charge ; quiconque écrit du SQL à la main doit y penser.
+
 
 Il refuse d'écrire quoi que ce soit tant qu'une recette ne tient pas les
 règles du template : les 4 Paliers, les listes fermées, l'écart à la cible

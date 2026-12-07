@@ -202,7 +202,39 @@ def verifier(recette, ciqual, numero):
             mal('cite une marque sans la mention « Collaboration commerciale », '
                 'qui est obligatoire')
 
+    # La colonne `steps` est un text[] : elle ne porte que du texte. Une
+    # étape qui cite une marque doit donc le faire dans sa phrase, et la
+    # marque figure dans partnerProducts. Refuser vaut mieux que perdre le
+    # lien en silence au moment de l'insertion.
+    for e in (recette.get('steps') or []):
+        if isinstance(e, dict) and e.get('partner'):
+            mal('porte un lien partenaire sur une étape, que la base ne sait '
+                'pas stocker : citez la marque dans le texte de l\'étape et '
+                'déclarez-la dans partnerProducts')
+            break
+
     return maux
+
+
+"""
+Les trois colonnes de `recipes` qui sont des tableaux de texte Postgres
+(`text[]`) et non du jsonb. Elles datent de la v1 : `steps` depuis la
+création de la table, `categories` et `dietary_preferences` ajoutées en
+juillet 2025. Leur envoyer du jsonb fait échouer l'insertion entière.
+"""
+COLONNES_TABLEAU_TEXTE = {'categories', 'dietary_preferences', 'steps'}
+
+
+def texte_sql(v):
+    """Une chaîne SQL, correctement échappée."""
+    return "'%s'" % str(v).replace("'", "''")
+
+
+def tableau_texte(valeurs):
+    """Un `text[]` Postgres. Vide, c'est `'{}'`, pas `array[]` (sans type)."""
+    if not valeurs:
+        return "'{}'::text[]"
+    return 'array[%s]::text[]' % ', '.join(texte_sql(v) for v in valeurs)
 
 
 def litteral(v):
@@ -215,13 +247,13 @@ def litteral(v):
         return repr(v)
     if isinstance(v, (dict, list)):
         return "'%s'::jsonb" % json.dumps(v, ensure_ascii=False).replace("'", "''")
-    return "'%s'" % str(v).replace("'", "''")
+    return texte_sql(v)
 
 
 def sql_de_la_recette(r):
     ref = r.get('reference') or r.get('id')
     cats = r.get('categories') or []
-    etapes = [e if isinstance(e, dict) else {'text': str(e), 'partner': None}
+    etapes = [e.get('text') if isinstance(e, dict) else str(e)
               for e in (r.get('steps') or [])]
     colonnes = {
         'reference': ref,
@@ -262,7 +294,11 @@ def sql_de_la_recette(r):
     ) % (
         ref, r.get('title'),
         ', '.join(noms),
-        ', '.join(litteral(colonnes[c]) for c in noms),
+        ', '.join(
+            tableau_texte(colonnes[c]) if c in COLONNES_TABLEAU_TEXTE
+            else litteral(colonnes[c])
+            for c in noms
+        ),
         ',\n  '.join('%s = excluded.%s' % (c, c) for c in maj),
     )
 

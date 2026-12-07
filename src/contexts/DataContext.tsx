@@ -60,10 +60,15 @@ function champsV2(recipe: Partial<Recipe>, creation = false): Record<string, any
   poser('partner_products', recipe.partnerProducts);
   poser('controle', recipe.controle);
 
-  /* Les étapes v2 gardent leur lien partenaire. */
-  if (recipe.stepsDetails !== undefined) out.steps = recipe.stepsDetails;
-  else if (recipe.steps !== undefined) {
-    out.steps = recipe.steps.map((s) => ({ text: String(s), partner: null }));
+  /*
+    La colonne `steps` est un `text[]` depuis la v1 : elle ne porte que du
+    texte, jamais d'objet. Une étape qui cite une marque le fait donc dans
+    sa phrase, et la marque figure dans `partner_products` — c'est aussi ce
+    que le script d'import exige.
+  */
+  const etapes = recipe.stepsDetails ?? recipe.steps;
+  if (etapes !== undefined) {
+    out.steps = etapes.map((e: any) => String(typeof e === 'string' ? e : e?.text || ''));
   }
 
   return out;
@@ -73,9 +78,10 @@ function recetteDepuisLaBase(row: any, palier: Palier): Recipe {
   const estV2 = row.format === 'v2';
   const contenu = estV2 ? contenuDuPalier(row.tiers, palier) : null;
 
-  /* Les étapes v2 sont des objets (texte + lien partenaire), celles de la v1
-     de simples chaînes. On garde les deux formes : le texte seul pour les
-     anciens écrans, l'objet complet pour celui de la recette. */
+  /* La base ne stocke que du texte (colonne `text[]`). On enveloppe quand
+     même chaque étape dans la forme attendue par l'écran de la recette, qui
+     prévoit un lien partenaire éventuel, et on tolère un objet au cas où une
+     ligne ancienne en porterait un. */
   const etapesBrutes: any[] = Array.isArray(row.steps) ? row.steps : [];
   const stepsDetails = etapesBrutes.map((e) =>
     typeof e === 'string' ? { text: e, partner: null } : { text: String(e?.text || ''), partner: e?.partner || null },
