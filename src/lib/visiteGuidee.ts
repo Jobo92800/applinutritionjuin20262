@@ -154,7 +154,7 @@ export const ETAPES: EtapeVisite[] = [
     page: 'aide',
     cible: 'aide-entete',
     titre: "C'est tout",
-    texte: "Tout est réexpliqué en détail sur cette page. Et le bouton « Revoir la visite guidée » la relance autant de fois que vous le souhaitez.",
+    texte: "Tout est réexpliqué en détail sur cette page Aide, et le bouton « Revoir la visite guidée » la relance autant de fois que vous le souhaitez. Retour à l'accueil.",
   },
 ];
 

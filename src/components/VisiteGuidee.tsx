@@ -74,10 +74,20 @@ export default function VisiteGuidee({ ouverte, onFermer, onPageChange, onMenu }
   const etape = ETAPES[index];
   const derniere = index === ETAPES.length - 1;
 
+  /*
+    La fin de la visite, qu'elle soit terminée ou abandonnée.
+
+    On raccompagne la cliente à l'accueil. La visite l'a promenée d'écran en
+    écran sans qu'elle choisisse rien : la laisser sur le dernier, l'Aide,
+    c'est la laisser là où le tutoriel s'est arrêté, pas là où elle commence
+    sa journée. Même chose si elle quitte en cours de route — l'écran sous
+    ses yeux à ce moment-là n'est pas un écran qu'elle a demandé.
+  */
   const terminer = useCallback(() => {
     onMenu(false);
+    onPageChange('dashboard');
     onFermer();
-  }, [onMenu, onFermer]);
+  }, [onMenu, onPageChange, onFermer]);
 
   /*
     Avancer ou reculer d'une étape.
