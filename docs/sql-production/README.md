@@ -18,6 +18,7 @@ rejouables, et tous se terminent par un tableau avant/après où la colonne
 | 4 | Filtres de semaine sans effet | Devait vider trois filtres qui ne triaient rien. **Passé le 7 déc. 2026 : 0 étape trouvée, 0 modifiée.** Les semaines 2, 3 et 4 portaient déjà `{}`. Aucune étape ne porte de catégories seules. Gardé pour mémoire, à ne pas repasser. | sans objet |
 | 5 | Recettes au format v2 | Ajoute à `recipes` les colonnes des 4 Paliers (nutrition complète, codes Ciqual, nouveaux filtres, statut, référence) et `profiles.palier`. N'enlève rien : les 42 recettes de la v1 continuent de s'afficher. Une recette non publiée cesse de sortir de la base. | **passé le 7 déc. 2026** |
 | 6 | Deux premières recettes v2 | Les deux recettes d'essai de Flora (velouté de potimarron, pomme poêlée). Elles entrent au statut « calculée » : invisibles pour les clientes tant que Flora ne les a pas validées. **À passer après le 5.** | à passer |
+| 7 | Vingt recettes v2 | 20 recettes nouvelles : 3 petits-déjeuners, 5 déjeuners, 5 dîners, 4 collations, 3 entrées/desserts. Nutrition **calculée** depuis la table Ciqual par `composer-recettes.py`, jamais saisie à la main. Toutes au statut « calculée », donc invisibles pour les clientes tant que Flora ne les a pas validées. **À passer après le 5.** | à passer |
 
 ## Pour ajouter d'autres recettes v2
 

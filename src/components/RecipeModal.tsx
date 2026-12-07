@@ -190,8 +190,17 @@ export default function RecipeModal({ recipe, isOpen, onClose, repas }: RecipeMo
                     </div>
                   )}
                 </div>
-                <h1 className="text-2xl md:text-3xl font-bold text-white mb-2">{recipe.title}</h1>
-                <p className="text-white/90 text-lg">{recipe.description}</p>
+                {/*
+                  Le titre seul sur la photo.
+
+                  La description reste en base — la liste des recettes s'en
+                  sert sur les cartes, et la recherche la lit — mais elle
+                  n'a pas sa place ici : posée sur l'image, elle en couvrait
+                  la moitié et noyait le titre. Les recettes v1 n'en
+                  portaient pas, ce qui donnait un en-tête lisible ; les v2
+                  en ont toutes une, ce qui a rendu le défaut visible.
+                */}
+                <h1 className="text-2xl md:text-3xl font-bold text-white">{recipe.title}</h1>
               </div>
             </div>
           </div>

@@ -92,6 +92,7 @@ const SCRIPTS = [
   ['4', '4 - Filtres de semaine sans effet.sql'],
   ['5', '5 - Recettes au format v2.sql'],
   ['6', '6 - Deux premieres recettes v2.sql'],
+  ['7', '7 - Vingt recettes v2.sql'],
 ];
 
 /*
@@ -146,11 +147,27 @@ const r = await db.query(`
 `));
 console.table(r.rows);
 
+/*
+  Combien de recettes v2 les scripts prétendent-ils insérer ?
+
+  On compte les références qu'ils portent au lieu d'écrire le nombre ici :
+  le jour où un lot de recettes s'ajoute, le banc suit tout seul. Un nombre
+  recopié à la main, lui, serait oublié une fois sur deux — et un banc qu'on
+  doit corriger après chaque ajout finit par être corrigé sans être lu.
+*/
+const attendues = new Set();
+for (const [, fichier] of SCRIPTS) {
+  for (const m of lire(fichier).matchAll(/values \('(REC-\d+)'/g)) attendues.add(m[1]);
+}
+
 const v1 = await db.query(`select count(*)::int as n from recipes where format='v1'`);
 const tot = await db.query(`select count(*)::int as n from recipes`);
-const ok = v1.rows[0].n === 2 && tot.rows[0].n === 4 && r.rows.length === 2
+const manquantes = [...attendues].filter((ref) => !r.rows.some((x) => x.reference === ref));
+const ok = v1.rows[0].n === 2 && tot.rows[0].n === 2 + attendues.size
+  && r.rows.length === attendues.size && manquantes.length === 0
   && r.rows.every((x) => Number(x.paliers) === 4)
   && videes && gardees && consignes;
-console.log(`\nv1 intactes : ${v1.rows[0].n}/2 · total : ${tot.rows[0].n}/4 · recettes v2 : ${r.rows.length}/2`);
+if (manquantes.length) console.log(`  références absentes : ${manquantes.join(', ')}`);
+console.log(`\nv1 intactes : ${v1.rows[0].n}/2 · total : ${tot.rows[0].n}/${2 + attendues.size} · recettes v2 : ${r.rows.length}/${attendues.size}`);
 console.log(ok ? 'Les scripts SQL passent sur PostgreSQL.' : 'ÉCHEC : le résultat ne correspond pas.');
 process.exit(ok ? 0 : 1);
