@@ -34,7 +34,7 @@ branche, et on dit « prêt à pousser ».
 |---|---|---|---|---|
 | Ancienne app | legacy, encore en service, ne rien casser | `MABEAUTYPLUS` | Bolt + Firebase | — |
 | **V2 thérapeute** | fiches clientes, BioPortrait, contrats, stock, Airtable | `Th-rapeute-Appli-2026` (`~/Desktop/mabeautyplus-v2`, son `AGENTS.md` fait foi) | `kefvxglmybbbcdcautcm` | pas encore aux thérapeutes |
-| **Nutrition (ce dépôt)** | l'app des clientes | `applinutritionjuin20262` | `epokhtkwibgabwvobusl` | applinutrition.netlify.app |
+| **Nutrition (ce dépôt)** | l'app des clientes | `applinutritionjuin20262` | `epokhtkwibgabwvobusl` | **applinutritonjuin2026**.netlify.app (noter la coquille : `applinutriton`, sans le second `i`. `applinutrition.netlify.app` et `nutrition3.netlify.app` existent aussi sur le Netlify de l'équipe, mais ce sont des vestiges : ils servent un vieux build **sans aucune fonction serveur**, donc tester dessus donne de faux résultats. Relevé le 8 déc. 2026) |
 | Mon Parcours | parcours audio, **en service avec de vraies clientes** | `Applipodcast` (`~/Downloads/files (8)/Applipodcast`) | `oiolujqwdcbhvlyqkyyg` | applipodcast.netlify.app → parcours.mabeautyplus.fr |
 
 Le seul lien qui existe : **la V2 crée le compte Mon Parcours** d'une cliente à
