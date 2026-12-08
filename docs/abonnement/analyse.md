@@ -420,8 +420,8 @@ Stripe), les CGV d'abonnement, et la rédaction de l'écran de verrouillage.
 
 | | Étape | État |
 | --- | --- | --- |
-| 1 | Fermer la faille sur `role` et `subscription_tier` | **écrit**, à passer en base (`docs/sql-production/10 - Verrou du profil.sql`) |
-| 2 | Les deux colonnes de dates, la règle pure et ses contrôles | **écrit** (`src/lib/acces.ts`, `tests/acces/run.mjs`, script 11) |
+| 1 | Fermer la faille sur `role` et `subscription_tier` | **faite** — script 10 passé en base le 8 déc. 2026 |
+| 2 | Les deux colonnes de dates, la règle pure et ses contrôles | **faite** — script 11 passé le 8 déc. 2026 (`src/lib/acces.ts`, `tests/acces/run.mjs`) |
 | 3 | Dériver `acces_cure_jusqu_au` de la cure V2 | à faire |
 | 4 | Compte Stripe en mode test | à faire — attend le nom de la société |
 | 5 | Le webhook | à faire |
@@ -429,9 +429,16 @@ Stripe), les CGV d'abonnement, et la rédaction de l'écran de verrouillage.
 | 7 | L'écran de verrouillage, derrière un interrupteur | à faire |
 | 8 | Bascule en production, un centre d'abord | à faire |
 
-Les étapes 1 et 2 ne changent rien pour les clientes : le verrou ne touche
+Les étapes 1 et 2 n'ont rien changé pour les clientes : le verrou ne touche
 qu'à des colonnes que l'application n'écrit pas, et les deux colonnes de dates
-naissent vides. Rien n'est encore relié à un paiement.
+sont nées vides. Rien n'est encore relié à un paiement, et rien n'a eu besoin
+d'être déployé — le code en ligne ne connaît pas ces colonnes.
+
+Vérifié en base le 8 décembre 2026, après passage des deux scripts : `role`,
+`subscription_tier`, `email` et la date d'abonnement fermés à la cliente ;
+poids et jour de pesée toujours modifiables ; deux colonnes, deux index, zéro
+ligne déjà remplie. Et vérifié dans l'application : une cliente enregistre
+toujours son profil, et une tentative de changer son rôle est refusée.
 
 Vérifié : `npm run test:acces` (35 contrôles), `npm run test:sql` (les scripts
 10 et 11 rejoués deux fois sur un vrai PostgreSQL, verrou compris), `tsc`.
