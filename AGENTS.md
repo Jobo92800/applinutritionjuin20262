@@ -164,6 +164,7 @@ qui suit est ce qu'il faut savoir avant de toucher au code.
 src/lib/acces.ts                       la règle, en fonctions pures
 netlify/lib/cure-v2.js                 la fin de cure, dérivée de la V2
 netlify/functions/acces.js             GET /api/acces : rafraîchit et renvoie les droits
+src/lib/accesApi.ts                    l'appel depuis le navigateur (silencieux)
 tests/acces/run.mjs                    55 contrôles, sans base ni réseau
 docs/sql-production/10 - Verrou…       les droits par colonne sur profiles
 docs/sql-production/11 - Acces…        les deux colonnes de dates
@@ -204,7 +205,10 @@ Sept choses à ne pas défaire :
    là-bas, il faut les changer ici — aucun banc ne peut le deviner.
 
 `/api/acces` recalcule `acces_cure_jusqu_au` quand la cliente s'en sert, et
-n'écrit que si la date a changé. **Aucun traitement de nuit n'est
+n'écrit que si la date a changé. `App.tsx` l'appelle une fois après la
+connexion, sans rien faire du résultat et sans jamais bloquer : la relève est
+là pour que la date soit juste le jour où l'écran de fin d'abonnement
+arrivera. **Aucun traitement de nuit n'est
 nécessaire** : fermer un accès ne demande rien (une date passée se ferme
 seule), et l'ouvrir ne sert qu'à celle qui ouvre l'application. Si la V2 ne
 répond pas, on renvoie les dates déjà en base sans rien toucher — le pire

@@ -17,6 +17,7 @@ import ProgressTracking from './components/ProgressTracking';
 import AdminPanel from './components/AdminPanel';
 import AccountProfile from './components/AccountProfile';
 import FoodAnalysis from './components/FoodAnalysis';
+import { releverLAcces } from './lib/accesApi';
 import { ANALYSE_PHOTO, CELEBRATION_BADGES } from './lib/fonctionnalites';
 import BadgeCelebration from './components/BadgeCelebration';
 import VisiteGuidee from './components/VisiteGuidee';
@@ -65,6 +66,21 @@ function AppContent() {
       console.error('Error checking URL params:', error);
     }
   }, []);
+
+  /*
+    L'accès : une fois connectée, on demande au serveur jusqu'à quand
+    l'application est comprise dans sa cure. Le serveur lit la cure dans la
+    base de l'application thérapeute et inscrit la date sur le profil.
+
+    On ne fait rien du résultat ici, et c'est voulu : la relève est posée là
+    pour que la date soit à jour le jour où l'écran de fin d'abonnement
+    arrivera. Si l'appel échoue, il échoue en silence — il ne doit jamais
+    gêner une cliente qui veut juste ouvrir son tableau de bord.
+  */
+  React.useEffect(() => {
+    if (!user?.id) return;
+    void releverLAcces();
+  }, [user?.id]);
 
   // Vérifier si l'utilisateur doit faire l'onboarding
   React.useEffect(() => {
