@@ -154,6 +154,50 @@ Quatre choses à savoir avant d'y toucher :
 Sur téléphone, le menu est caché : l'étape qui le présente demande à `Layout`
 de l'ouvrir (`menuForce`).
 
+### L'accès : qui entre, et jusqu'à quand
+
+État au 8 décembre 2026 — **la règle d'accès est posée, le paiement n'existe
+pas encore.** L'analyse complète est dans `docs/abonnement/analyse.md` ; ce
+qui suit est ce qu'il faut savoir avant de toucher au code.
+
+```
+src/lib/acces.ts                       la règle, en fonctions pures
+tests/acces/run.mjs                    35 contrôles, sans base ni réseau
+docs/sql-production/10 - Verrou…       les droits par colonne sur profiles
+docs/sql-production/11 - Acces…        les deux colonnes de dates
+docs/abonnement/analyse.md             l'architecture et l'ordre de marche
+```
+
+Cinq choses à ne pas défaire :
+
+1. **`profiles.role` et `profiles.subscription_tier` ne sont plus
+   modifiables par la cliente** (script 10). Avant, elles l'étaient : la
+   politique « une cliente modifie sa ligne » ne nommait aucune colonne, et
+   `admin-parcours.js` relit `role` pour autoriser l'administration. Les
+   droits sont désormais **par colonne**, en liste blanche — toute colonne
+   nouvelle est donc fermée par défaut, et c'est voulu.
+2. **L'accès se lit en dates, pas en étiquette.** `subscription_tier` reste
+   la cure en cours (parcours audio, filtrage des podcasts) mais ne porte
+   aucune validité. `acces_cure_jusqu_au` et `acces_abonnement_jusqu_au` la
+   portent.
+3. **Deux droits séparés, et le plus généreux gagne.** Ne jamais réunir les
+   deux dates dans une seule colonne : la cure et l'abonnement s'écraseraient
+   l'un l'autre. Deux contrôles de `tests/acces/run.mjs` portent le nom des
+   deux bugs que cette séparation rend impossibles.
+4. **`acces.ts` n'importe rien**, et un contrôle le vérifie. Le jour où il
+   importe Supabase ou un client de paiement, le banc ne tourne plus hors
+   ligne et on l'abandonne.
+5. **Les administrateurs passent sans date** (`role === 'admin'`), sinon
+   l'équipe se verrouille dehors le jour de la bascule. Cette ligne n'est
+   sûre que parce que `role` est fermé — voir le point 1.
+
+Décisions prises le 8 décembre 2026, avec Jonathan : une cliente qui ne paie
+pas voit **l'application verrouillée, ses données gardées** (rien ne se
+supprime jamais) ; l'abonnement se déclenchera **par la thérapeute au dernier
+rendez-vous ET par la cliente dans l'application** ; **une seule société**
+encaisse. Prix : **4,99 € par mois, TTC** (TVA 20 % sur un service
+numérique), compris dans le prix de la cure pendant toute sa durée.
+
 ---
 
 ## Le chantier « parcours »
@@ -244,10 +288,11 @@ npm run test:recettes       #  47 contrôles du Palier et de la nutrition hérit
 npm run test:images         #  14 contrôles du rapprochement photo ↔ référence
 npm run test:filtres        #  57 contrôles du filtrage et du comptage à facettes
 npm run test:visite         #  31 contrôles de la visite guidée (placement, ancrages)
+npm run test:acces          #  35 contrôles de la règle d'accès (cure, abonnement, grâce)
 npm run test:sql            # rejoue les scripts de docs/sql-production/ sur un vrai PostgreSQL
 ```
 
-Les six bancs tournent sans réseau et sans identifiants. Les passer tous
+Les sept bancs tournent sans réseau et sans identifiants. Les passer tous
 avant un commit prend une minute ; `npm run build` ne vérifie que les types.
 
 Variables (`.env`, jamais commité) : `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.

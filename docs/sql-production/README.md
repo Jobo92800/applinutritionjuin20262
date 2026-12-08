@@ -1,13 +1,18 @@
 # Scripts SQL passés en production
 
-Corrections ponctuelles des **données** de Supabase « MB Nutrition »
-(`epokhtkwibgabwvobusl`) — à ne pas confondre avec `supabase/migrations/`,
-qui décrit la **structure** des tables et que l'application applique seule.
+Tout ce qui est passé à la main sur Supabase « MB Nutrition »
+(`epokhtkwibgabwvobusl`) : corrections de **données**, mais aussi colonnes,
+contraintes et droits — les scripts 5, 9, 10 et 11 touchent à la structure.
+
+Cette série est donc la liste de ce qui a réellement été appliqué.
+`supabase/migrations/` garde la même chose sous un nom horodaté, pour que
+l'historique du dépôt décrive la base ; les deux fichiers d'un même
+changement sont identiques, octet pour octet.
 
 Chacun s'exécute depuis l'éditeur SQL du projet : coller le fichier entier,
 puis Run. Tous sont en transaction (une erreur n'écrit rien), tous sont
-rejouables, et tous se terminent par un tableau avant/après où la colonne
-« après » doit afficher 0 partout.
+rejouables, et tous se terminent par un tableau de contrôle dont chaque
+colonne annonce la valeur attendue.
 
 | # | Script | Ce qu'il fait | Passé le |
 |---|--------|---------------|----------|
@@ -20,7 +25,9 @@ rejouables, et tous se terminent par un tableau avant/après où la colonne
 | 6 | Deux premières recettes v2 | Les deux recettes d'essai de Flora (velouté de potimarron, pomme poêlée). Elles entrent au statut « calculée » : invisibles pour les clientes tant que Flora ne les a pas validées. | **passé le 7 déc. 2026** |
 | 7 | Vingt recettes v2 | 20 recettes nouvelles : 3 petits-déjeuners, 5 déjeuners, 5 dîners, 4 collations, 3 entrées/desserts. Nutrition **calculée** depuis la table Ciqual par `composer-recettes.py`, jamais saisie à la main. Toutes au statut « calculée », donc invisibles pour les clientes tant que Flora ne les a pas validées. | **passé le 7 déc. 2026** |
 | 8 | Saison et cuisson des recettes v1 | Renseigne `filters` sur les 42 recettes de la v1 : la saison, le ou les modes de cuisson, et l'objectif « Muscle ». Sans lui, l'écran des recettes écrit « 42 recettes mises de côté » dès qu'on filtre sur la saison. Déduit par `../recettes/completer-v1.py`, jamais saisi à la main ; fusionne dans le bloc existant au lieu de l'écraser. Une recette reste à trancher par Flora (un gaufrier n'est aucun des sept modes) : voir `../recettes/recettes-v1/a-relire.md`. | à passer |
-| 9 | Nombre de personnes du foyer | Ajoute `profiles.foyer_personnes` (1 à 4, défaut 1) : la liste de courses multiplie les quantités pour un foyer. Ne touche à aucune liste déjà générée. **À passer AVANT de déployer le code** — la lecture tolère la colonne absente (`select *`), l'enregistrement non. | à passer |
+| 9 | Nombre de personnes du foyer | Ajoute `profiles.foyer_personnes` (1 à 4, défaut 1) : la liste de courses multiplie les quantités pour un foyer. Ne touche à aucune liste déjà générée. **À passer AVANT de déployer le code** — la lecture tolère la colonne absente (`select *`), l'enregistrement non. | **la colonne est en ligne**, relevé le 8 déc. 2026 — passé sans que cette ligne soit mise à jour |
+| 10 | Verrou du profil | Ferme une faille ouverte depuis l'origine : la politique « une cliente modifie sa ligne » ne disait pas *quelles colonnes*, et `role` comme `subscription_tier` sont sur cette ligne — une cliente pouvait donc s'écrire `role: 'admin'`, que le serveur relit pour autoriser l'administration (`admin-parcours.js`). Passe aux droits par colonne : les treize colonnes de son profil nutritionnel pour elle, le reste à la clé de service. Ne change rien pour les clientes, et ne retire aucun rôle déjà pris — le tableau final les compte, à relire. | à passer, **sans attendre** |
+| 11 | Accès cure et abonnement | Ajoute `profiles.acces_cure_jusqu_au` et `profiles.acces_abonnement_jusqu_au` : un accès payant se stocke en date de fin, et les deux droits restent séparés pour que la cure et l'abonnement ne s'écrasent jamais (voir `../abonnement/analyse.md`). Naît vide : aucune cliente ne gagne ni ne perd d'accès le jour où il passe. | à passer après le 10 |
 
 ## Pour ajouter d'autres recettes v2
 

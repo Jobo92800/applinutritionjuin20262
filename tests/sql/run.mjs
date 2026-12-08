@@ -36,7 +36,38 @@ await db.exec(`
     dietary_preferences text[] default '{}',
     variants jsonb default '[]'::jsonb
   );
-  create table profiles (id uuid primary key default gen_random_uuid());
+  /*
+    Le squelette de profiles, tel qu'il est en ligne avant les scripts de
+    cette série. Il n'avait longtemps qu'une colonne id, ce qui suffisait aux
+    scripts qui ne faisaient qu'ajouter la leur. Le script 10 distribue des
+    droits colonne par colonne : il lui faut les vraies colonnes, sinon il
+    échouerait ici sur des noms inconnus alors qu'il passerait en production
+    — exactement le genre de faux négatif qui fait abandonner un banc.
+
+    Relevé sur la base de production le 8 décembre 2026, en interrogeant
+    PostgREST colonne par colonne. Manquent volontairement palier (ajouté par
+    le script 5) et foyer_personnes (script 9) : ce sont les scripts rejoués
+    ici qui les créent.
+  */
+  create table profiles (
+    id uuid primary key default gen_random_uuid(),
+    email text,
+    name text,
+    role text not null default 'user',
+    subscription_tier text not null default 'user',
+    created_at timestamptz default now(),
+    updated_at timestamptz default now(),
+    weight_goal decimal(5,2),
+    current_weight decimal(5,2),
+    height_cm integer,
+    gender text,
+    age text,
+    activity_level text,
+    metabolism text,
+    dietary_preferences jsonb default '[]',
+    onboarding_complete boolean default false,
+    jour_pesee smallint
+  );
 
   create table podcasts (
     id uuid primary key default gen_random_uuid(),
@@ -79,14 +110,37 @@ await db.exec(`
          ('Ancienne 2','moyen',15,2,'Dîner', array['étape']);
 `);
 
+/*
+  Les rôles de Supabase.
+
+  PGlite est un vrai PostgreSQL, mais une base nue : sans ces trois rôles,
+  tout `grant` et tout `revoke` échoue. On les crée, et on leur donne les
+  droits larges que Supabase accorde par défaut sur le schéma public — c'est
+  précisément cet état de départ que le script 10 vient restreindre, et il
+  faut donc le reproduire pour que le verrou soit rejoué pour de vrai.
+*/
+await db.exec(`
+  create role anon;
+  create role authenticated;
+  create role service_role;
+  grant usage on schema public to anon, authenticated, service_role;
+  grant all on all tables in schema public to anon, authenticated, service_role;
+`);
+
 const lire = (f) => readFileSync(join(W, 'docs', 'sql-production', f), 'utf8');
 
-// Les politiques RLS et les `grant` n'ont pas de sens ici : on les retire.
+/*
+  Les politiques RLS n'ont pas de sens ici : `auth.uid()` n'existe pas dans
+  une base nue. On les retire.
+
+  Les `grant`, en revanche, sont joués tels quels depuis le script 10 : c'est
+  tout l'intérêt de l'avoir branché ici. Ils étaient retirés jusqu'ici parce
+  qu'aucun script n'en portait et que les rôles n'existaient pas.
+*/
 const sansRls = (sql) => sql
   .replace(/\bdrop policy[\s\S]*?;/gi, '')
   .replace(/\bcreate policy[\s\S]*?;/gi, '')
-  .replace(/\balter table \w+ enable row level security\s*;/gi, '')
-  .replace(/\bgrant [\s\S]*?;/gi, '');
+  .replace(/\balter table \w+ enable row level security\s*;/gi, '');
 
 const SCRIPTS = [
   ['4', '4 - Filtres de semaine sans effet.sql'],
@@ -95,6 +149,8 @@ const SCRIPTS = [
   ['7', '7 - Vingt recettes v2.sql'],
   ['8', '8 - Saison et cuisson des recettes v1.sql'],
   ['9', '9 - Nombre de personnes du foyer.sql'],
+  ['10', '10 - Verrou du profil.sql'],
+  ['11', '11 - Acces cure et abonnement.sql'],
 ];
 
 /*
@@ -236,6 +292,69 @@ try {
 console.log(`Script 9 — 5 personnes refusées : ${borneTient ? 'oui' : 'NON'}`);
 console.log(`Script 9 — 0 personne refusée : ${zeroRefuse ? 'oui' : 'NON'}`);
 
+/*
+  Script 10 — le verrou du profil.
+
+  Ce qu'on vérifie ici est la moitié du script qui ne se voit pas : les
+  droits par colonne. Un verrou se trompe de deux façons, et les deux sont
+  graves — il laisse ouvert ce qui devait fermer (une cliente s'accorde
+  `role = 'admin'`), ou il ferme ce qui devait rester ouvert (le
+  questionnaire d'inscription ne s'enregistre plus et personne ne peut plus
+  s'inscrire). On contrôle donc les deux sens.
+
+  La politique RLS, elle, n'est pas rejouée : `auth.uid()` n'existe pas dans
+  une base nue. C'est la seule partie du script 10 que ce banc ne couvre pas.
+*/
+/*
+  `has_column_privilege` lève une erreur sur une colonne qui n'existe pas —
+  et ce banc n'a pas toutes celles de la production (`parcours_statut` n'est
+  créé par aucun script numéroté). Une colonne absente répond donc `null`, et
+  elle est comptée comme non contrôlée au lieu de faire tomber le banc ou,
+  pire, de passer pour fermée.
+*/
+const peut = async (colonne, action = 'UPDATE') => {
+  try {
+    const r = await db.query(
+      `select has_column_privilege('authenticated', 'profiles', $1, $2) as ok`,
+      [colonne, action],
+    );
+    return r.rows[0].ok === true;
+  } catch {
+    return null;
+  }
+};
+
+const FERMEES = ['role', 'subscription_tier', 'palier', 'email', 'id',
+  'parcours_statut', 'acces_cure_jusqu_au', 'acces_abonnement_jusqu_au'];
+const OUVERTES = ['name', 'weight_goal', 'current_weight', 'height_cm', 'gender',
+  'age', 'activity_level', 'metabolism', 'dietary_preferences',
+  'onboarding_complete', 'foyer_personnes', 'jour_pesee', 'updated_at'];
+
+const encoreOuvertes = [];
+const horsBanc = [];
+for (const c of FERMEES) {
+  const d = await peut(c);
+  if (d === null) horsBanc.push(c);
+  else if (d) encoreOuvertes.push(c);
+}
+const refermees = [];
+for (const c of OUVERTES) if ((await peut(c)) !== true) refermees.push(c);
+
+if (horsBanc.length) {
+  console.log(`\nScript 10 — colonnes absentes de ce banc, non contrôlées : ${horsBanc.join(', ')}`);
+}
+const verrouFerme = encoreOuvertes.length === 0;
+const verrouNeCassePas = refermees.length === 0;
+console.log(`\nScript 10 — colonnes sensibles fermées : ${verrouFerme ? 'oui' : `NON (${encoreOuvertes.join(', ')})`}`);
+console.log(`Script 10 — profil nutritionnel toujours modifiable : ${verrouNeCassePas ? 'oui' : `NON (${refermees.join(', ')})`}`);
+
+/*
+  Et l'insertion : une cliente ne doit pas pouvoir naître administratrice.
+*/
+const insertionFermee = !(await peut('role', 'INSERT'))
+  && !(await peut('subscription_tier', 'INSERT'));
+console.log(`Script 10 — on ne naît pas administratrice : ${insertionFermee ? 'oui' : 'NON'}`);
+
 const v1 = await db.query(`select count(*)::int as n from recipes where format='v1'`);
 const tot = await db.query(`select count(*)::int as n from recipes`);
 const manquantes = [...attendues].filter((ref) => !r.rows.some((x) => x.reference === ref));
@@ -244,7 +363,8 @@ const ok = v1.rows[0].n === 3 && tot.rows[0].n === 3 + attendues.size
   && r.rows.every((x) => Number(x.paliers) === 4)
   && videes && gardees && consignes
   && fusionOk && saisonsOk && ids8Uniques
-  && parDefaut.rows[0].n === 1 && borneTient && zeroRefuse;
+  && parDefaut.rows[0].n === 1 && borneTient && zeroRefuse
+  && verrouFerme && verrouNeCassePas && insertionFermee;
 if (manquantes.length) console.log(`  références absentes : ${manquantes.join(', ')}`);
 console.log(`\nv1 intactes : ${v1.rows[0].n}/3 · total : ${tot.rows[0].n}/${3 + attendues.size} · recettes v2 : ${r.rows.length}/${attendues.size}`);
 console.log(ok ? 'Les scripts SQL passent sur PostgreSQL.' : 'ÉCHEC : le résultat ne correspond pas.');
