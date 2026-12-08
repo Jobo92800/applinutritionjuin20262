@@ -221,8 +221,20 @@ export async function finDeCureParEmail(email, { cure = null } = {}) {
   if (!fiches.length) return { ...vide, v2: true };
   const ids = fiches.map((f) => f.id).join(',');
 
+  /*
+    Le parcours se demande à part, et non en ajoutant une colonne au select
+    de `fichesParEmail` : cette lecture-là sert aussi au BioPortrait et à
+    l'InBody. Une colonne qui manquerait dans une V2 plus ancienne ferait
+    tomber un select partagé, donc des écrans qui n'ont rien à voir avec
+    l'accès. Ici, l'échec reste dans le `try` de `acces.js` : on garde la
+    date déjà en base, et le reste de l'application ne bouge pas.
+  */
+  const parcours = await rest(
+    `/clientes?select=id,parcours_audio&id=in.(${ids})`,
+  ).catch(() => []);
+
   const moisParFiche = {};
-  for (const f of fiches) {
+  for (const f of parcours) {
     const m = moisAccordes({ parcoursAudio: f?.parcours_audio, cure });
     if (m) moisParFiche[f.id] = m;
   }
