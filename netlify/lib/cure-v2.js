@@ -1,35 +1,50 @@
 /*
   Jusqu'à quand l'application est comprise dans le prix de la cure.
 
-  La V2 ne stocke aucune date de fin de cure — et c'est volontaire, c'est une
-  règle de ce projet-là : « aucun état dérivable n'est stocké ». Une cure a
-  une date de validation (la signature du contrat) et des lignes de séances ;
-  sa durée se calcule. On refait donc ici le même calcul, et on en tire la
-  date que la base nutrition garde dans `profiles.acces_cure_jusqu_au`.
+  LA RÈGLE, EN UNE PHRASE
+
+    Du jour où la cliente signe son contrat, pour la durée du parcours que la
+    V2 lui accorde ce jour-là — trois mois ou six.
+
+  C'est tout. La V2 ne stocke aucune date de fin : elle stocke la signature
+  (`programmes.date_validation`) et le parcours (`clientes.parcours_audio`,
+  `B` = 3 mois, `C` = 6 mois). On fait l'addition ici, et on en tire la date
+  que la base nutrition garde dans `profiles.acces_cure_jusqu_au`.
 
   ───────────────────────────────────────────────────────────────────────────
 
-  POURQUOI DEUX FAÇONS DE COMPTER, ET LA PLUS GÉNÉREUSE DES DEUX
+  POURQUOI LE PARCOURS, ET NON LA DURÉE DE LA CURE
 
-  Le pire défaut possible de ce calcul est d'afficher un écran de paiement à
-  une cliente qui est en pleine cure. Elle a déjà payé, elle vient toutes les
-  semaines, et on lui réclame 4,99 €. C'est un appel au centre, et il est
-  mérité. Tout le reste — quelques jours offerts ici ou là — est sans
-  commune mesure.
+  Ce fichier calculait d'abord la durée à partir des séances vendues, en
+  recopiant la formule de tarification de la V2 (`3 mois jusqu'à 13 séances,
+  4 jusqu'à 16…`). Une cliente réelle a montré que c'était faux : cure signée
+  le 7 octobre 2026, formule → 3 mois, donc fin le 7 janvier ; mais la V2 lui
+  avait accordé un **parcours de six mois**, qui court jusqu'en avril. On lui
+  aurait réclamé 4,99 € trois mois avant la fin de son accompagnement.
 
-  D'où deux mesures, et le maximum :
+  La formule de tarification sert à composer une cure et à fixer le nombre de
+  chèques. Elle ne dit pas ce qu'on a promis à la cliente. Ce qu'on lui a
+  promis, c'est le parcours — et c'est écrit sur sa fiche.
 
-    1. LE CONTRAT. Date de validation + la durée que la V2 calcule pour
-       composer la cure (3 à 6 mois). C'est ce que la cliente a signé.
+  Décision de Jonathan, 8 décembre 2026 : « le temps accordé dans la V2, à
+  l'endroit où elle crée les accès ; pour le moment il n'y a que 3 et 6 mois,
+  on verra après pour le 1 mois ; et l'abonnement commence au moment où le
+  contrat est signé. »
 
-    2. LA RÉALITÉ. Dernière séance connue + un mois. Une cure traîne : des
-       rendez-vous sautés, un déménagement, un hiver. Tant qu'elle vient au
-       centre, l'application reste comprise, même si le contrat est en
-       théorie fini.
+  ───────────────────────────────────────────────────────────────────────────
 
-  La seconde rattrape aussi, sans qu'on ait à y penser, les séances gagnées
-  par parrainage : elles allongent le nombre de venues sans figurer dans le
-  calcul de durée du contrat.
+  LE FILET : LA DERNIÈRE SÉANCE
+
+  On garde une seconde mesure, qui ne peut qu'allonger : dernière venue
+  connue + un mois. Une cure traîne — rendez-vous sautés, déménagement, un
+  hiver. Tant qu'elle vient au centre, l'application reste comprise, même si
+  les trois mois sont écoulés.
+
+  Ce filet ne contredit pas la règle, il la protège du seul défaut qui coûte
+  un appel au centre : afficher un écran de paiement à une cliente qui était
+  au centre la semaine dernière. Quelques jours offerts ici ou là sont sans
+  commune mesure. Il rattrape aussi, sans qu'on y pense, les séances gagnées
+  par parrainage.
 
   ───────────────────────────────────────────────────────────────────────────
 
@@ -37,43 +52,54 @@
 
   Une cure arrêtée en route (`date_arret`) ne raccourcit pas l'accès. Elle a
   payé sa cure ; l'arrêt transforme le reste en avoir, il ne reprend pas ce
-  qui a été donné. Lui fermer l'application le jour où elle arrête serait la
-  punir d'un abandon qu'elle a peut-être subi.
+  qui a été donné.
 
   Une cure encore au statut « proposé » ne donne rien : elle n'a pas de date
   de validation, donc rien n'est signé. C'est sur l'absence de date qu'on
   filtre, et non sur le statut — un statut nouveau dans la V2 ne doit pas
   ouvrir un accès par surprise.
+
+  Une durée inconnue n'est pas devinée. Pas de parcours lisible, pas de
+  cure : `acces.js` garde alors la date déjà en base sans y toucher.
 */
 import { V2_URL, V2_KEY, v2Active, fichesParEmail } from './v2-core.js';
 
-/*
-  Les soins qui ne demandent pas de venue à eux seuls : ils s'ajoutent à un
-  rendez-vous existant. Recopié de `src/domain/soins.ts` de la V2.
-
-  Recopié, et non importé : les deux applications ont leur dépôt, leur
-  déploiement et leur base. Un import entre les deux n'existe pas. Si cette
-  liste change là-bas, elle doit changer ici — le banc d'essai ne peut pas
-  le deviner, seul un humain le peut.
-*/
-export const SOINS_SANS_VENUE_PROPRE = ['relax', 'psio', 'hydroporation'];
-
-export const demandeUneVenue = (technologie) =>
-  !SOINS_SANS_VENUE_PROPRE.includes(String(technologie));
+/**
+ * Les parcours de la V2, en mois.
+ *
+ * `B` et `C` sont les codes historiques de « Mon Parcours » ; la V2 affiche
+ * « 3 mois » et « 6 mois » mais garde les codes, parce qu'ils rangent les
+ * contenus audio de l'autre application. Le `A` n'a jamais servi et quelques
+ * vieilles fiches le portent encore : il ne donne rien.
+ *
+ * Recopié, et non importé : les deux applications ont leur dépôt, leur
+ * déploiement et leur base. Si cette table change là-bas, elle doit changer
+ * ici — le banc d'essai ne peut pas le deviner, seul un humain le peut.
+ */
+export const MOIS_DU_PARCOURS = { B: 3, C: 6 };
 
 /**
- * Combien de mois dure une cure. Recopié de `src/domain/tarification.ts` de
- * la V2, à l'identique — c'est ce calcul qui a servi à composer la cure et à
- * fixer le nombre de chèques, il ne doit pas diverger.
+ * Les cures du compte nutrition, en mois. C'est la même information, écrite
+ * par la V2 au moment où elle crée le compte (`CODES_PARCOURS` de
+ * `parcours-core.js` fait la traduction `B` → `3_month`).
  *
- * La durée ne se déduit pas du total des séances : les soins se font en
- * parallèle, sur les mêmes venues. C'est le soin le plus long qui donne le
- * tempo. Un mois de plus dès trois soins principaux.
+ * Elle sert de repli quand la fiche V2 ne dit rien : un compte créé avant que
+ * la colonne existe, ou une cliente rattachée à la main depuis la console.
+ *
+ * `1_month` est là pour le jour où la cure d'un mois reviendra. Elle est
+ * abandonnée depuis le 11 septembre 2026 ; le laisser ne coûte rien et évite
+ * d'y repenser.
  */
-export function dureeCureEnMois(seancesDuSoinLePlusLong, soinsPrincipaux) {
-  if (seancesDuSoinLePlusLong <= 0) return 1;
-  const mois = seancesDuSoinLePlusLong <= 13 ? 3 : seancesDuSoinLePlusLong <= 16 ? 4 : 5;
-  return soinsPrincipaux >= 3 ? mois + 1 : mois;
+export const MOIS_DE_LA_CURE = { '1_month': 1, '3_month': 3, '6_month': 6 };
+
+/**
+ * Combien de mois d'application ont été accordés. `null` quand on ne sait
+ * pas — et dans ce cas on ne devine pas.
+ *
+ * La fiche V2 décide ; le compte nutrition n'est qu'un repli.
+ */
+export function moisAccordes({ parcoursAudio = null, cure = null } = {}) {
+  return MOIS_DU_PARCOURS[parcoursAudio] ?? MOIS_DE_LA_CURE[cure] ?? null;
 }
 
 /** Un mois après sa dernière venue, l'accompagnement est considéré fini. */
@@ -114,30 +140,13 @@ export function ajouterMois(date, mois) {
 }
 
 /**
- * La durée d'une cure, d'après ses lignes de séances.
- *
- * On compte sur `seances_prevues`, les séances facturées, comme le fait la
- * V2 au moment de composer la cure. Les `seances_offertes` du parrainage
- * allongent les venues sans entrer dans ce calcul-là : c'est la seconde
- * mesure, celle de la dernière séance, qui les rattrape.
- *
- * Une cure sans lignes (`origine: 'import_v1'`, reprise du CRM avec le
- * montant seul) donne un mois — la même réponse que la V2.
+ * La fin d'une cure signée : sa signature plus les mois accordés.
+ * `null` si elle n'est pas signée, ou si la durée est inconnue.
  */
-export function dureeDUneCure(lignes) {
-  const nombres = (lignes || []).map((l) => Number(l?.seances_prevues) || 0);
-  const plusLong = nombres.length ? Math.max(...nombres) : 0;
-  const principaux = (lignes || []).filter(
-    (l) => (Number(l?.seances_prevues) || 0) > 0 && demandeUneVenue(l?.technologie),
-  ).length;
-  return dureeCureEnMois(plusLong, principaux);
-}
-
-/** La fin théorique d'une cure signée, ou `null` si elle ne l'est pas. */
-export function finTheoriqueDUneCure(programme, lignesDeLaCure) {
+export function finDUneCure(programme, mois) {
   const debut = enDate(programme?.date_validation);
-  if (!debut) return null;
-  return ajouterMois(debut, dureeDUneCure(lignesDeLaCure));
+  if (!debut || !mois) return null;
+  return ajouterMois(debut, mois);
 }
 
 /**
@@ -146,15 +155,18 @@ export function finTheoriqueDUneCure(programme, lignesDeLaCure) {
  *
  * Toutes ses cures comptent, pas seulement la dernière : une cliente qui
  * revient a plusieurs cures, et c'est la plus lointaine qui décide.
+ *
+ * `moisParFiche` donne la durée fiche par fiche (une cliente peut avoir deux
+ * fiches dans la V2) ; `moisParDefaut` est le repli du compte nutrition.
  */
-export function finDeCure({ programmes = [], lignes = [], seances = [] } = {}) {
+export function finDeCure({
+  programmes = [], seances = [], moisParFiche = {}, moisParDefaut = null,
+} = {}) {
   const dates = [];
 
   for (const p of programmes) {
-    const fin = finTheoriqueDUneCure(
-      p,
-      lignes.filter((l) => l?.programme_id === p?.id),
-    );
+    const mois = moisParFiche[p?.cliente_id] ?? moisParDefaut;
+    const fin = finDUneCure(p, mois);
     if (fin) dates.push(fin);
   }
 
@@ -192,41 +204,47 @@ async function rest(chemin) {
 /**
  * La fin de cure d'une adresse, lue dans la V2.
  *
- * Renvoie `{ fin, cures, derniereSeance }` — `fin` à `null` quand aucune
- * fiche ne porte cet email, ou qu'aucune cure n'a été signée. Les deux
+ * `cure` est le `subscription_tier` du compte nutrition, qui sert de repli
+ * quand la fiche V2 ne porte pas de parcours.
+ *
+ * Renvoie `{ fin, cures, derniereSeance, mois, v2 }` — `fin` à `null` quand
+ * aucune fiche ne porte cet email, ou qu'aucune cure n'a été signée. Les
  * autres champs servent à comprendre d'où sort la date quand on la regarde.
  */
-export async function finDeCureParEmail(email) {
-  if (!v2Active()) return { fin: null, cures: 0, derniereSeance: null, v2: false };
+export async function finDeCureParEmail(email, { cure = null } = {}) {
+  const moisParDefaut = MOIS_DE_LA_CURE[cure] ?? null;
+  const vide = { fin: null, cures: 0, derniereSeance: null, mois: moisParDefaut };
+
+  if (!v2Active()) return { ...vide, v2: false };
 
   const fiches = await fichesParEmail(email);
-  if (!fiches.length) return { fin: null, cures: 0, derniereSeance: null, v2: true };
+  if (!fiches.length) return { ...vide, v2: true };
   const ids = fiches.map((f) => f.id).join(',');
+
+  const moisParFiche = {};
+  for (const f of fiches) {
+    const m = moisAccordes({ parcoursAudio: f?.parcours_audio, cure });
+    if (m) moisParFiche[f.id] = m;
+  }
 
   const programmes = await rest(
     `/programmes?select=id,cliente_id,statut,date_validation,date_arret,origine`
     + `&cliente_id=in.(${ids})&date_validation=not.is.null`,
   );
 
-  /*
-    Les lignes ne se demandent que si une cure existe : `in.()` vide est une
-    requête invalide pour PostgREST, pas une réponse vide.
-  */
-  const lignes = programmes.length
-    ? await rest(
-      `/programme_lignes?select=programme_id,technologie,seances_prevues`
-      + `&programme_id=in.(${programmes.map((p) => p.id).join(',')})`,
-    )
-    : [];
-
   const seances = await rest(
     `/seances?select=date_seance&cliente_id=in.(${ids})&order=date_seance.desc&limit=1`,
   );
 
+  /* La durée retenue, pour le diagnostic : celle des fiches, sinon le repli. */
+  const retenues = Object.values(moisParFiche);
+  const mois = retenues.length ? Math.max(...retenues) : moisParDefaut;
+
   return {
-    fin: finDeCure({ programmes, lignes, seances }),
+    fin: finDeCure({ programmes, seances, moisParFiche, moisParDefaut }),
     cures: programmes.length,
     derniereSeance: seances[0]?.date_seance || null,
+    mois,
     v2: true,
   };
 }

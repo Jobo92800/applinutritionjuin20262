@@ -40,7 +40,7 @@ const sansBalises = (t) => String(t || '').replace(/<[^>]+>/g, '').replace(/\s+/
 export async function fichesParEmail(email) {
   const propre = String(email || '').trim().replace(/[%_*]/g, '');
   if (!propre) return [];
-  return rest(`/clientes?select=id,prenom,nom,civilite,cree_le&email=ilike.${encodeURIComponent(propre)}&order=cree_le.desc`);
+  return rest(`/clientes?select=id,prenom,nom,civilite,cree_le,parcours_audio&email=ilike.${encodeURIComponent(propre)}&order=cree_le.desc`);
 }
 
 function decrireAxe(bareme, code, pourcentages) {

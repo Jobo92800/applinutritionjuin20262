@@ -2,7 +2,7 @@
   « Jusqu'à quand ai-je accès ? »
 
   GET /api/acces  ->  { role, acces_cure_jusqu_au, acces_abonnement_jusqu_au,
-                        cure: { origine, cures, derniereSeance } }
+                        cure: { origine, cures, derniereSeance, mois } }
 
   La réponse a exactement la forme que `src/lib/acces.ts` attend : le serveur
   donne les FAITS (deux dates et un rôle), la règle les interprète. C'est
@@ -64,19 +64,27 @@ export default async (req) => {
 
   const profil = await db.un(
     'profiles',
-    `select=id,email,role,acces_cure_jusqu_au,acces_abonnement_jusqu_au&id=eq.${compte.id}`,
+    'select=id,email,role,subscription_tier,acces_cure_jusqu_au,'
+    + `acces_abonnement_jusqu_au&id=eq.${compte.id}`,
   );
   if (!profil) return json(404, { erreur: 'profil-absent' });
 
   let origine = 'base';
   let cures = 0;
   let derniereSeance = null;
+  let mois = null;
   let finCure = profil.acces_cure_jusqu_au;
 
   try {
-    const v2 = await finDeCureParEmail(profil.email);
+    /*
+      La cure du compte (`3_month`, `6_month`) est le repli de durée : la
+      fiche V2 décide, mais un compte créé avant que la colonne existe n'a
+      que celle-là. Voir `cure-v2.js`.
+    */
+    const v2 = await finDeCureParEmail(profil.email, { cure: profil.subscription_tier });
     cures = v2.cures;
     derniereSeance = v2.derniereSeance;
+    mois = v2.mois;
 
     if (!v2.v2) {
       origine = 'v2-eteinte';
@@ -115,6 +123,6 @@ export default async (req) => {
     role: profil.role,
     acces_cure_jusqu_au: finCure,
     acces_abonnement_jusqu_au: profil.acces_abonnement_jusqu_au,
-    cure: { origine, cures, derniereSeance },
+    cure: { origine, cures, derniereSeance, mois },
   });
 };

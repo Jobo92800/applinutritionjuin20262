@@ -314,38 +314,62 @@ Trois fonctions serveur suffisent :
 
 ### 3.6 Comment la fin de cure se calcule (écrit le 8 décembre 2026)
 
+**La règle, en une phrase** : du jour où la cliente signe son contrat, pour la
+durée du parcours que la V2 lui accorde ce jour-là — trois mois ou six.
+
 La V2 **ne stocke aucune date de fin de cure**, et c'est délibéré chez elle :
-« aucun état dérivable n'est stocké ». Une cure a une date de validation — la
-signature du contrat — et des lignes de séances ; sa durée se calcule. On
-refait donc le même calcul ici (`netlify/lib/cure-v2.js`).
+« aucun état dérivable n'est stocké ». Elle stocke la signature
+(`programmes.date_validation`) et le parcours (`clientes.parcours_audio`,
+`B` = 3 mois, `C` = 6 mois). On fait l'addition ici
+(`netlify/lib/cure-v2.js`).
 
-La règle de durée, recopiée telle quelle de la V2 : c'est le **soin le plus
-long** qui donne le tempo, parce que les soins se font en parallèle sur les
-mêmes venues. Jusqu'à 13 séances, 3 mois ; jusqu'à 16, 4 mois ; au-delà,
-5 mois ; et un mois de plus dès trois soins qui demandent chacun une venue
-(la relaxation, le psio et l'hydroporation ne comptent pas, ils s'ajoutent à
-un rendez-vous existant).
+#### Pourquoi le parcours, et non la durée de la cure (corrigé le 8 déc. 2026)
 
-À noter au passage : **les cures durent 3 à 6 mois, pas 1, 3 ou 6**. Le
-`subscription_tier` de l'application (`1_month`, `3_month`, `6_month`) est une
-étiquette posée à la main à la création du compte, pas la durée réelle.
+Ce fichier a d'abord recopié la **formule de tarification** de la V2 : le soin
+le plus long donne le tempo, 3 mois jusqu'à 13 séances, 4 jusqu'à 16, 5
+au-delà, un mois de plus dès trois soins principaux. Une vraie cliente a
+montré que c'était faux. Cure signée le 7 octobre 2026, la formule donnait
+3 mois — fin le 7 janvier ; mais la V2 lui avait accordé un **parcours de six
+mois**, qui court jusqu'en avril. On lui aurait réclamé 4,99 € trois mois
+avant la fin de son accompagnement.
 
-Et surtout, **deux mesures, dont on garde la plus lointaine** :
+La formule de tarification sert à **composer une cure et à fixer le nombre de
+chèques**. Elle ne dit pas ce qu'on a promis à la cliente. Ce qu'on lui a
+promis, c'est le parcours, et c'est écrit sur sa fiche.
+
+Décision de Jonathan, 8 décembre 2026 : « le temps accordé dans la V2, à
+l'endroit où elle crée les accès ; pour le moment il n'y a que 3 et 6 mois, on
+verra après pour le 1 mois ; et l'abonnement commence au moment où le contrat
+est signé. »
+
+Conséquence : le `subscription_tier` du compte nutrition (`3_month`,
+`6_month`), que la V2 écrit au même moment, n'est plus une étiquette sans
+valeur — c'est la même information, et il sert de **repli** quand la fiche V2
+ne porte pas de parcours (compte créé avant la colonne, rattachement à la
+main). La fiche décide, le compte dépanne.
+
+#### Le filet : la dernière séance
+
+On garde une seconde mesure, qui ne peut qu'allonger, et on retient la plus
+lointaine des deux :
 
 | | Ce qu'elle dit | Pourquoi |
 | --- | --- | --- |
-| Le contrat | date de validation + la durée calculée | c'est ce qu'elle a signé |
-| La réalité | dernière séance connue + un mois | une cure traîne : rendez-vous sautés, déménagement, hiver |
+| Le parcours | signature + 3 ou 6 mois | c'est ce qui lui a été accordé |
+| Le filet | dernière séance connue + un mois | une cure traîne : rendez-vous sautés, déménagement, hiver |
 
-La seconde rattrape ce que la première ne voit pas — les séances gagnées par
-parrainage, et toutes les cures qui débordent. Le pire défaut possible de ce
-calcul serait de réclamer 4,99 € à une cliente qui vient encore au centre
-toutes les semaines ; quelques jours offerts ici ou là n'ont aucune commune
-mesure avec cet appel-là.
+Le filet ne contredit pas la règle, il la protège du seul défaut qui coûte un
+appel au centre : afficher un écran de paiement à une cliente qui était au
+centre la semaine dernière. Quelques jours offerts ici ou là n'ont aucune
+commune mesure avec cet appel-là. Il rattrape aussi, sans qu'on y pense, les
+séances gagnées par parrainage.
+
+**Une durée inconnue n'est pas devinée.** Pas de parcours lisible ni de cure
+sur le compte, pas de date calculée : on garde celle déjà en base.
 
 Trois choix du même esprit :
 
-- une cure **arrêtée en route** garde sa fin théorique. Elle l'a payée ;
+- une cure **arrêtée en route** garde sa fin. Elle l'a payée ;
   l'arrêt transforme le reste en avoir, il ne reprend pas ce qui a été donné ;
 - on filtre sur l'**absence de date de validation**, pas sur le statut : un
   statut nouveau dans la V2 ne doit pas ouvrir un accès par surprise ;
@@ -471,7 +495,7 @@ Stripe), les CGV d'abonnement, et la rédaction de l'écran de verrouillage.
 | --- | --- | --- |
 | 1 | Fermer la faille sur `role` et `subscription_tier` | **faite** — script 10 passé en base le 8 déc. 2026 |
 | 2 | Les deux colonnes de dates, la règle pure et ses contrôles | **faite** — script 11 passé le 8 déc. 2026 (`src/lib/acces.ts`, `tests/acces/run.mjs`) |
-| 3 | Dériver `acces_cure_jusqu_au` de la cure V2 | **écrite** — `netlify/lib/cure-v2.js` et `GET /api/acces`, à vérifier une fois en ligne |
+| 3 | Dériver `acces_cure_jusqu_au` de la cure V2 | **faite** — `netlify/lib/cure-v2.js` et `GET /api/acces`, vérifiés en ligne le 8 déc. 2026 ; règle de durée corrigée le même jour (signature + parcours, voir 3.6) |
 | 4 | Compte Stripe en mode test | à faire — attend le nom de la société |
 | 5 | Le webhook | à faire |
 | 6 | Checkout, portail, et les deux chemins de souscription | à faire |

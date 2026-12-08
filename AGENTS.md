@@ -179,10 +179,10 @@ Sept choses à ne pas défaire :
    `admin-parcours.js` relit `role` pour autoriser l'administration. Les
    droits sont désormais **par colonne**, en liste blanche — toute colonne
    nouvelle est donc fermée par défaut, et c'est voulu.
-2. **L'accès se lit en dates, pas en étiquette.** `subscription_tier` reste
-   la cure en cours (parcours audio, filtrage des podcasts) mais ne porte
-   aucune validité. `acces_cure_jusqu_au` et `acces_abonnement_jusqu_au` la
-   portent.
+2. **L'accès se lit en dates, pas en étiquette.** `subscription_tier` dit la
+   cure en cours (parcours audio, filtrage des podcasts) et sert de repli de
+   durée (point 6), mais ne porte aucune validité à lui seul.
+   `acces_cure_jusqu_au` et `acces_abonnement_jusqu_au` la portent.
 3. **Deux droits séparés, et le plus généreux gagne.** Ne jamais réunir les
    deux dates dans une seule colonne : la cure et l'abonnement s'écraseraient
    l'un l'autre. Deux contrôles de `tests/acces/run.mjs` portent le nom des
@@ -193,16 +193,25 @@ Sept choses à ne pas défaire :
 5. **Les administrateurs passent sans date** (`role === 'admin'`), sinon
    l'équipe se verrouille dehors le jour de la bascule. Cette ligne n'est
    sûre que parce que `role` est fermé — voir le point 1.
-6. **La fin de cure se mesure de deux façons, et la plus généreuse gagne** :
-   le contrat (date de validation + la durée que la V2 calcule) et la réalité
-   (dernière séance + un mois). Le pire défaut possible serait de réclamer
-   4,99 € à une cliente qui vient encore au centre toutes les semaines ; tout
-   le calcul est penché de ce côté-là, y compris pour une cure arrêtée en
-   route, qui garde sa fin théorique.
-7. **La règle de durée est recopiée de la V2, pas importée** (`soins.ts` et
-   `tarification.ts` de `mabeautyplus-v2`). Deux dépôts, deux déploiements,
-   deux bases : il n'y a pas d'import possible. Si les paliers changent
-   là-bas, il faut les changer ici — aucun banc ne peut le deviner.
+6. **La fin de cure part de la signature et dure le parcours accordé** :
+   `programmes.date_validation` + 3 ou 6 mois, lus sur `clientes.parcours_audio`
+   (`B` = 3, `C` = 6) et, à défaut, sur le `subscription_tier` du compte. Une
+   seconde mesure ne peut qu'allonger — dernière séance + un mois — et la plus
+   lointaine gagne. Le pire défaut possible serait de réclamer 4,99 € à une
+   cliente qui vient encore au centre toutes les semaines ; tout le calcul est
+   penché de ce côté-là, y compris pour une cure arrêtée en route, qui garde
+   sa fin. Une durée inconnue n'est jamais devinée : on garde la date en base.
+7. **Ne pas revenir à la formule de tarification de la V2.** Ce fichier a
+   d'abord déduit la durée des séances vendues (le soin le plus long, 3 mois
+   jusqu'à 13 séances…). C'est faux pour l'accès : une cliente signée le
+   7 octobre 2026 obtenait 3 mois alors que la V2 lui avait accordé un
+   parcours de 6. Cette formule compose une cure et fixe le nombre de
+   chèques ; elle ne dit pas ce qui a été promis à la cliente. Corrigé le
+   8 décembre 2026, voir `docs/abonnement/analyse.md` § 3.6.
+8. **La table des parcours est recopiée de la V2, pas importée**
+   (`MOIS_DU_PARCOURS` ici, `parcoursAudio.ts` là-bas). Deux dépôts, deux
+   déploiements, deux bases : il n'y a pas d'import possible. Si un parcours
+   s'ajoute là-bas, il faut l'ajouter ici — aucun banc ne peut le deviner.
 
 `/api/acces` recalcule `acces_cure_jusqu_au` quand la cliente s'en sert, et
 n'écrit que si la date a changé. `App.tsx` l'appelle une fois après la

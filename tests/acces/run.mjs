@@ -28,7 +28,7 @@ import {
   GRACE_ABONNEMENT_JOURS,
 } from '../../src/lib/acces.ts';
 import {
-  dureeCureEnMois, dureeDUneCure, ajouterMois, finTheoriqueDUneCure, finDeCure,
+  moisAccordes, ajouterMois, finDUneCure, finDeCure, MARGE_APRES_DERNIERE_SEANCE_JOURS,
 } from '../../netlify/lib/cure-v2.js';
 
 const T = [];
@@ -288,38 +288,25 @@ p('rien d\'un côté ni de l\'autre : null',
   4,99 €. Tous les contrôles qui suivent sont penchés de ce côté-là.
 */
 
-p('la durée suit les paliers de la V2',
-  dureeCureEnMois(10, 2) === 3 && dureeCureEnMois(13, 2) === 3
-  && dureeCureEnMois(14, 2) === 4 && dureeCureEnMois(16, 2) === 4
-  && dureeCureEnMois(17, 2) === 5 && dureeCureEnMois(20, 2) === 5);
+/* La durée accordée : c'est le parcours de la V2 qui la donne. */
+p('le parcours B dure trois mois, le parcours C six',
+  moisAccordes({ parcoursAudio: 'B' }) === 3
+  && moisAccordes({ parcoursAudio: 'C' }) === 6);
 
-p('trois soins principaux ajoutent un mois',
-  dureeCureEnMois(10, 3) === 4 && dureeCureEnMois(20, 3) === 6);
+p('la cure du compte nutrition sert de repli',
+  moisAccordes({ cure: '3_month' }) === 3
+  && moisAccordes({ cure: '6_month' }) === 6
+  && moisAccordes({ cure: '1_month' }) === 1);
 
-p('une cure sans séance dure un mois (cure reprise du CRM)',
-  dureeCureEnMois(0, 0) === 1 && dureeDUneCure([]) === 1);
+p('la fiche V2 l\'emporte sur le compte nutrition',
+  moisAccordes({ parcoursAudio: 'C', cure: '3_month' }) === 6,
+  'le parcours est la source, la cure du compte n\'est qu\'une copie');
 
-p('c\'est le soin le plus long qui donne le tempo, pas le total',
-  dureeDUneCure([
-    { technologie: 'luxo', seances_prevues: 20 },
-    { technologie: 'presso', seances_prevues: 4 },
-  ]) === 5);
-
-p('relaxation, psio et hydroporation ne comptent pas comme soins principaux',
-  dureeDUneCure([
-    { technologie: 'luxo', seances_prevues: 10 },
-    { technologie: 'ishape', seances_prevues: 10 },
-    { technologie: 'relax', seances_prevues: 10 },
-    { technologie: 'psio', seances_prevues: 10 },
-  ]) === 3,
-  'quatre lignes mais deux soins principaux : trois mois, pas quatre');
-
-p('trois soins qui demandent chacun une venue : un mois de plus',
-  dureeDUneCure([
-    { technologie: 'luxo', seances_prevues: 10 },
-    { technologie: 'ishape', seances_prevues: 10 },
-    { technologie: 'presso', seances_prevues: 10 },
-  ]) === 4);
+p('une durée inconnue n\'est jamais devinée',
+  moisAccordes({}) === null
+  && moisAccordes({ parcoursAudio: 'A' }) === null
+  && moisAccordes({ parcoursAudio: 'Z', cure: 'admin' }) === null,
+  'le parcours A n\'a jamais servi ; admin et user ne sont pas des cures');
 
 /* Les débordements de calendrier, qui offrent des jours sans le dire. */
 p('le 31 janvier plus un mois tombe le 28 février, pas le 3 mars',
@@ -335,58 +322,81 @@ p('un jour ordinaire ne bouge pas de quantième',
   ajouterMois(new Date('2026-03-15T09:00:00Z'), 5).toISOString().slice(0, 10) === '2026-08-15');
 
 /* La dérivation complète. */
-const CURE = { id: 'c1', date_validation: '2026-09-01T00:00:00Z' };
-const LIGNES = [{ programme_id: 'c1', technologie: 'luxo', seances_prevues: 12 }];
-// 12 luxo, un seul soin principal → 3 mois → 1er décembre 2026.
+const FICHE = 'f1';
+const CURE = { id: 'c1', cliente_id: FICHE, date_validation: '2026-09-01T00:00:00Z' };
+const TROIS_MOIS = { [FICHE]: 3 };
+const SIX_MOIS = { [FICHE]: 6 };
 
-p('une cure signée ouvre jusqu\'à sa fin théorique',
-  finDeCure({ programmes: [CURE], lignes: LIGNES })
-    .toISOString().slice(0, 10) === '2026-12-01');
+p('une cure signée ouvre jusqu\'à la fin du parcours accordé',
+  finDeCure({ programmes: [CURE], moisParFiche: TROIS_MOIS })
+    .toISOString().slice(0, 10) === '2026-12-01'
+  && finDeCure({ programmes: [CURE], moisParFiche: SIX_MOIS })
+    .toISOString().slice(0, 10) === '2027-03-01');
+
+p('l\'accès part de la signature, pas de la première séance',
+  finDUneCure({ date_validation: '2026-10-07T00:00:00Z' }, 6)
+    .toISOString().slice(0, 10) === '2027-04-07',
+  'le cas de Mme P., 7 octobre 2026, parcours 6 mois');
 
 p('une cure non signée n\'ouvre rien',
-  finDeCure({ programmes: [{ id: 'c0', date_validation: null }], lignes: [] }) === null
-  && finTheoriqueDUneCure({ date_validation: null }, []) === null);
+  finDeCure({ programmes: [{ id: 'c0', cliente_id: FICHE, date_validation: null }], moisParFiche: TROIS_MOIS }) === null
+  && finDUneCure({ date_validation: null }, 6) === null);
+
+p('une durée inconnue n\'ouvre rien non plus',
+  finDeCure({ programmes: [CURE] }) === null
+  && finDUneCure({ date_validation: '2026-09-01' }, null) === null,
+  'on ne devine pas : acces.js garde alors la date déjà en base');
+
+p('le repli s\'applique quand la fiche ne dit rien',
+  finDeCure({ programmes: [CURE], moisParDefaut: 6 })
+    .toISOString().slice(0, 10) === '2027-03-01');
 
 p('une cure arrêtée en route garde sa fin : elle l\'a payée',
   finDeCure({
     programmes: [{ ...CURE, date_arret: '2026-10-01', statut: 'abandonne' }],
-    lignes: LIGNES,
+    moisParFiche: TROIS_MOIS,
   }).toISOString().slice(0, 10) === '2026-12-01');
 
 {
-  /* Sa cure traîne : le contrat est fini, mais elle est venue la semaine
-     dernière. L'application doit rester ouverte. */
+  /* Sa cure traîne : les trois mois sont écoulés, mais elle est venue la
+     semaine dernière. L'application doit rester ouverte. */
   const seances = [{ date_seance: '2027-01-20' }];
-  const fin = finDeCure({ programmes: [CURE], lignes: LIGNES, seances });
+  const fin = finDeCure({ programmes: [CURE], moisParFiche: TROIS_MOIS, seances });
   p('tant qu\'elle vient au centre, l\'accès suit la dernière séance',
-    fin.toISOString().slice(0, 10) === '2027-02-19');
+    fin.toISOString().slice(0, 10) === '2027-02-19',
+    `filet de ${MARGE_APRES_DERNIERE_SEANCE_JOURS} jours`);
   p('et une cliente en cure qui traîne n\'est jamais fermée',
     accesOuvert({ acces_cure_jusqu_au: fin.toISOString() }, new Date('2027-01-25T12:00:00Z')) === true);
 }
 
 p('une séance ancienne ne raccourcit pas une cure récente',
-  finDeCure({ programmes: [CURE], lignes: LIGNES, seances: [{ date_seance: '2026-09-03' }] })
+  finDeCure({ programmes: [CURE], moisParFiche: TROIS_MOIS, seances: [{ date_seance: '2026-09-03' }] })
     .toISOString().slice(0, 10) === '2026-12-01');
 
 p('avec plusieurs cures, c\'est la plus lointaine qui décide',
   finDeCure({
-    programmes: [CURE, { id: 'c2', date_validation: '2027-03-01T00:00:00Z' }],
-    lignes: [...LIGNES, { programme_id: 'c2', technologie: 'luxo', seances_prevues: 20 }],
-  }).toISOString().slice(0, 10) === '2027-08-01',
-  '20 luxo = 5 mois à partir du 1er mars');
+    programmes: [CURE, { id: 'c2', cliente_id: FICHE, date_validation: '2027-03-01T00:00:00Z' }],
+    moisParFiche: TROIS_MOIS,
+  }).toISOString().slice(0, 10) === '2027-06-01');
+
+p('deux fiches, deux parcours : chacune compte avec le sien',
+  finDeCure({
+    programmes: [CURE, { id: 'c2', cliente_id: 'f2', date_validation: '2026-09-01T00:00:00Z' }],
+    moisParFiche: { f1: 3, f2: 6 },
+  }).toISOString().slice(0, 10) === '2027-03-01');
 
 p('une cliente sans rien dans la V2 : aucune date',
-  finDeCure({}) === null && finDeCure({ programmes: [], lignes: [], seances: [] }) === null);
+  finDeCure({}) === null && finDeCure({ programmes: [], seances: [] }) === null);
 
 {
-  /* Ce qui arrive de la V2 peut être incomplet : une ligne orpheline, une
-     date vide, un nombre en texte. Rien ne doit lever d'exception. */
+  /* Ce qui arrive de la V2 peut être incomplet : une date vide, un programme
+     nul, une fiche sans parcours. Rien ne doit lever d'exception. */
   const ABIMEES = [
-    { programmes: [{ id: 'x', date_validation: 'pas une date' }], lignes: [] },
-    { programmes: [{ id: 'x', date_validation: '2026-09-01' }], lignes: [{ programme_id: 'autre', seances_prevues: 10 }] },
-    { programmes: [{ id: 'x', date_validation: '2026-09-01' }], lignes: [{ programme_id: 'x', seances_prevues: '12' }] },
-    { programmes: [null], lignes: [null], seances: [null] },
+    { programmes: [{ id: 'x', cliente_id: FICHE, date_validation: 'pas une date' }], moisParFiche: TROIS_MOIS },
+    { programmes: [{ id: 'x', cliente_id: 'inconnue', date_validation: '2026-09-01' }], moisParFiche: TROIS_MOIS },
+    { programmes: [null], seances: [null], moisParFiche: TROIS_MOIS },
     { seances: [{ date_seance: '' }] },
+    { programmes: [CURE], moisParFiche: { f1: null }, moisParDefaut: null },
   ];
   let ok = true;
   let detail = '';
@@ -400,10 +410,6 @@ p('une cliente sans rien dans la V2 : aucune date',
   }
   p('une réponse V2 incomplète ne lève jamais d\'exception', ok, detail);
 }
-
-p('un nombre de séances écrit en texte compte quand même',
-  dureeDUneCure([{ technologie: 'luxo', seances_prevues: '20' }]) === 5,
-  'PostgREST renvoie parfois les entiers en chaîne');
 
 /* ------------------------------------------------------------------ */
 /* 11. La règle doit rester testable                                   */

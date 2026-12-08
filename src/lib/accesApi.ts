@@ -20,6 +20,8 @@ export interface OrigineDeLaCure {
   origine: string;
   cures: number;
   derniereSeance: string | null;
+  /* Les mois accordés par le parcours de la V2 : 3, 6, ou `null` si inconnu. */
+  mois: number | null;
 }
 
 export interface EtatDacces extends DroitsDacces {
