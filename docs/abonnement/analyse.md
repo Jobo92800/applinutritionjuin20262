@@ -312,6 +312,55 @@ Trois fonctions serveur suffisent :
 
 ---
 
+### 3.6 Comment la fin de cure se calcule (écrit le 8 décembre 2026)
+
+La V2 **ne stocke aucune date de fin de cure**, et c'est délibéré chez elle :
+« aucun état dérivable n'est stocké ». Une cure a une date de validation — la
+signature du contrat — et des lignes de séances ; sa durée se calcule. On
+refait donc le même calcul ici (`netlify/lib/cure-v2.js`).
+
+La règle de durée, recopiée telle quelle de la V2 : c'est le **soin le plus
+long** qui donne le tempo, parce que les soins se font en parallèle sur les
+mêmes venues. Jusqu'à 13 séances, 3 mois ; jusqu'à 16, 4 mois ; au-delà,
+5 mois ; et un mois de plus dès trois soins qui demandent chacun une venue
+(la relaxation, le psio et l'hydroporation ne comptent pas, ils s'ajoutent à
+un rendez-vous existant).
+
+À noter au passage : **les cures durent 3 à 6 mois, pas 1, 3 ou 6**. Le
+`subscription_tier` de l'application (`1_month`, `3_month`, `6_month`) est une
+étiquette posée à la main à la création du compte, pas la durée réelle.
+
+Et surtout, **deux mesures, dont on garde la plus lointaine** :
+
+| | Ce qu'elle dit | Pourquoi |
+| --- | --- | --- |
+| Le contrat | date de validation + la durée calculée | c'est ce qu'elle a signé |
+| La réalité | dernière séance connue + un mois | une cure traîne : rendez-vous sautés, déménagement, hiver |
+
+La seconde rattrape ce que la première ne voit pas — les séances gagnées par
+parrainage, et toutes les cures qui débordent. Le pire défaut possible de ce
+calcul serait de réclamer 4,99 € à une cliente qui vient encore au centre
+toutes les semaines ; quelques jours offerts ici ou là n'ont aucune commune
+mesure avec cet appel-là.
+
+Trois choix du même esprit :
+
+- une cure **arrêtée en route** garde sa fin théorique. Elle l'a payée ;
+  l'arrêt transforme le reste en avoir, il ne reprend pas ce qui a été donné ;
+- on filtre sur l'**absence de date de validation**, pas sur le statut : un
+  statut nouveau dans la V2 ne doit pas ouvrir un accès par surprise ;
+- si la **V2 ne répond pas**, on renvoie la date déjà en base sans y toucher.
+  Le pire moment pour fermer un accès est celui où le système qui le justifie
+  est en panne.
+
+Et il n'y a **aucun traitement de nuit** : fermer un accès ne demande rien
+(une date passée se ferme toute seule, la règle compare à l'heure courante),
+et l'ouvrir ne sert qu'à celle qui ouvre l'application. Le recalcul se fait
+donc quand la cliente s'en sert, par `GET /api/acces`, et n'écrit que si la
+date a changé.
+
+---
+
 ## 4. Ce que ça coûte, et ce que la loi demande
 
 ### 4.1 Les frais, à 4,99 €
@@ -422,7 +471,7 @@ Stripe), les CGV d'abonnement, et la rédaction de l'écran de verrouillage.
 | --- | --- | --- |
 | 1 | Fermer la faille sur `role` et `subscription_tier` | **faite** — script 10 passé en base le 8 déc. 2026 |
 | 2 | Les deux colonnes de dates, la règle pure et ses contrôles | **faite** — script 11 passé le 8 déc. 2026 (`src/lib/acces.ts`, `tests/acces/run.mjs`) |
-| 3 | Dériver `acces_cure_jusqu_au` de la cure V2 | à faire |
+| 3 | Dériver `acces_cure_jusqu_au` de la cure V2 | **écrite** — `netlify/lib/cure-v2.js` et `GET /api/acces`, à vérifier une fois en ligne |
 | 4 | Compte Stripe en mode test | à faire — attend le nom de la société |
 | 5 | Le webhook | à faire |
 | 6 | Checkout, portail, et les deux chemins de souscription | à faire |

@@ -162,13 +162,15 @@ qui suit est ce qu'il faut savoir avant de toucher au code.
 
 ```
 src/lib/acces.ts                       la règle, en fonctions pures
-tests/acces/run.mjs                    35 contrôles, sans base ni réseau
+netlify/lib/cure-v2.js                 la fin de cure, dérivée de la V2
+netlify/functions/acces.js             GET /api/acces : rafraîchit et renvoie les droits
+tests/acces/run.mjs                    55 contrôles, sans base ni réseau
 docs/sql-production/10 - Verrou…       les droits par colonne sur profiles
 docs/sql-production/11 - Acces…        les deux colonnes de dates
 docs/abonnement/analyse.md             l'architecture et l'ordre de marche
 ```
 
-Cinq choses à ne pas défaire :
+Sept choses à ne pas défaire :
 
 1. **`profiles.role` et `profiles.subscription_tier` ne sont plus
    modifiables par la cliente** (script 10). Avant, elles l'étaient : la
@@ -190,6 +192,24 @@ Cinq choses à ne pas défaire :
 5. **Les administrateurs passent sans date** (`role === 'admin'`), sinon
    l'équipe se verrouille dehors le jour de la bascule. Cette ligne n'est
    sûre que parce que `role` est fermé — voir le point 1.
+6. **La fin de cure se mesure de deux façons, et la plus généreuse gagne** :
+   le contrat (date de validation + la durée que la V2 calcule) et la réalité
+   (dernière séance + un mois). Le pire défaut possible serait de réclamer
+   4,99 € à une cliente qui vient encore au centre toutes les semaines ; tout
+   le calcul est penché de ce côté-là, y compris pour une cure arrêtée en
+   route, qui garde sa fin théorique.
+7. **La règle de durée est recopiée de la V2, pas importée** (`soins.ts` et
+   `tarification.ts` de `mabeautyplus-v2`). Deux dépôts, deux déploiements,
+   deux bases : il n'y a pas d'import possible. Si les paliers changent
+   là-bas, il faut les changer ici — aucun banc ne peut le deviner.
+
+`/api/acces` recalcule `acces_cure_jusqu_au` quand la cliente s'en sert, et
+n'écrit que si la date a changé. **Aucun traitement de nuit n'est
+nécessaire** : fermer un accès ne demande rien (une date passée se ferme
+seule), et l'ouvrir ne sert qu'à celle qui ouvre l'application. Si la V2 ne
+répond pas, on renvoie les dates déjà en base sans rien toucher — le pire
+moment pour perdre un accès est celui où le système qui le justifie est en
+panne.
 
 Décisions prises le 8 décembre 2026, avec Jonathan : une cliente qui ne paie
 pas voit **l'application verrouillée, ses données gardées** (rien ne se
@@ -288,7 +308,7 @@ npm run test:recettes       #  47 contrôles du Palier et de la nutrition hérit
 npm run test:images         #  14 contrôles du rapprochement photo ↔ référence
 npm run test:filtres        #  57 contrôles du filtrage et du comptage à facettes
 npm run test:visite         #  31 contrôles de la visite guidée (placement, ancrages)
-npm run test:acces          #  35 contrôles de la règle d'accès (cure, abonnement, grâce)
+npm run test:acces          #  55 contrôles de la règle d'accès et de la fin de cure
 npm run test:sql            # rejoue les scripts de docs/sql-production/ sur un vrai PostgreSQL
 ```
 

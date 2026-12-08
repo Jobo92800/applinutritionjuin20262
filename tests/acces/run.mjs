@@ -27,6 +27,9 @@ import {
   finDeLAbonnementAvecGrace, joursAvantLaFin, nouvelleFinDAbonnement,
   GRACE_ABONNEMENT_JOURS,
 } from '../../src/lib/acces.ts';
+import {
+  dureeCureEnMois, dureeDUneCure, ajouterMois, finTheoriqueDUneCure, finDeCure,
+} from '../../netlify/lib/cure-v2.js';
 
 const T = [];
 const p = (nom, resultat, detail = '') => T.push([nom, resultat, detail]);
@@ -277,7 +280,133 @@ p('rien d\'un côté ni de l\'autre : null',
 }
 
 /* ------------------------------------------------------------------ */
-/* 10. La règle doit rester testable                                   */
+/* 10. La fin de cure, dérivée de la V2                                */
+/* ------------------------------------------------------------------ */
+/*
+  Le pire défaut possible : fermer l'application à une cliente en pleine
+  cure. Elle a payé, elle vient toutes les semaines, et on lui réclame
+  4,99 €. Tous les contrôles qui suivent sont penchés de ce côté-là.
+*/
+
+p('la durée suit les paliers de la V2',
+  dureeCureEnMois(10, 2) === 3 && dureeCureEnMois(13, 2) === 3
+  && dureeCureEnMois(14, 2) === 4 && dureeCureEnMois(16, 2) === 4
+  && dureeCureEnMois(17, 2) === 5 && dureeCureEnMois(20, 2) === 5);
+
+p('trois soins principaux ajoutent un mois',
+  dureeCureEnMois(10, 3) === 4 && dureeCureEnMois(20, 3) === 6);
+
+p('une cure sans séance dure un mois (cure reprise du CRM)',
+  dureeCureEnMois(0, 0) === 1 && dureeDUneCure([]) === 1);
+
+p('c\'est le soin le plus long qui donne le tempo, pas le total',
+  dureeDUneCure([
+    { technologie: 'luxo', seances_prevues: 20 },
+    { technologie: 'presso', seances_prevues: 4 },
+  ]) === 5);
+
+p('relaxation, psio et hydroporation ne comptent pas comme soins principaux',
+  dureeDUneCure([
+    { technologie: 'luxo', seances_prevues: 10 },
+    { technologie: 'ishape', seances_prevues: 10 },
+    { technologie: 'relax', seances_prevues: 10 },
+    { technologie: 'psio', seances_prevues: 10 },
+  ]) === 3,
+  'quatre lignes mais deux soins principaux : trois mois, pas quatre');
+
+p('trois soins qui demandent chacun une venue : un mois de plus',
+  dureeDUneCure([
+    { technologie: 'luxo', seances_prevues: 10 },
+    { technologie: 'ishape', seances_prevues: 10 },
+    { technologie: 'presso', seances_prevues: 10 },
+  ]) === 4);
+
+/* Les débordements de calendrier, qui offrent des jours sans le dire. */
+p('le 31 janvier plus un mois tombe le 28 février, pas le 3 mars',
+  ajouterMois(new Date('2026-01-31T00:00:00Z'), 1).toISOString().slice(0, 10) === '2026-02-28');
+
+p('et le 29 février en année bissextile',
+  ajouterMois(new Date('2028-01-31T00:00:00Z'), 1).toISOString().slice(0, 10) === '2028-02-29');
+
+p('trois mois après le 30 novembre : le 28 février de l\'année suivante',
+  ajouterMois(new Date('2026-11-30T00:00:00Z'), 3).toISOString().slice(0, 10) === '2027-02-28');
+
+p('un jour ordinaire ne bouge pas de quantième',
+  ajouterMois(new Date('2026-03-15T09:00:00Z'), 5).toISOString().slice(0, 10) === '2026-08-15');
+
+/* La dérivation complète. */
+const CURE = { id: 'c1', date_validation: '2026-09-01T00:00:00Z' };
+const LIGNES = [{ programme_id: 'c1', technologie: 'luxo', seances_prevues: 12 }];
+// 12 luxo, un seul soin principal → 3 mois → 1er décembre 2026.
+
+p('une cure signée ouvre jusqu\'à sa fin théorique',
+  finDeCure({ programmes: [CURE], lignes: LIGNES })
+    .toISOString().slice(0, 10) === '2026-12-01');
+
+p('une cure non signée n\'ouvre rien',
+  finDeCure({ programmes: [{ id: 'c0', date_validation: null }], lignes: [] }) === null
+  && finTheoriqueDUneCure({ date_validation: null }, []) === null);
+
+p('une cure arrêtée en route garde sa fin : elle l\'a payée',
+  finDeCure({
+    programmes: [{ ...CURE, date_arret: '2026-10-01', statut: 'abandonne' }],
+    lignes: LIGNES,
+  }).toISOString().slice(0, 10) === '2026-12-01');
+
+{
+  /* Sa cure traîne : le contrat est fini, mais elle est venue la semaine
+     dernière. L'application doit rester ouverte. */
+  const seances = [{ date_seance: '2027-01-20' }];
+  const fin = finDeCure({ programmes: [CURE], lignes: LIGNES, seances });
+  p('tant qu\'elle vient au centre, l\'accès suit la dernière séance',
+    fin.toISOString().slice(0, 10) === '2027-02-19');
+  p('et une cliente en cure qui traîne n\'est jamais fermée',
+    accesOuvert({ acces_cure_jusqu_au: fin.toISOString() }, new Date('2027-01-25T12:00:00Z')) === true);
+}
+
+p('une séance ancienne ne raccourcit pas une cure récente',
+  finDeCure({ programmes: [CURE], lignes: LIGNES, seances: [{ date_seance: '2026-09-03' }] })
+    .toISOString().slice(0, 10) === '2026-12-01');
+
+p('avec plusieurs cures, c\'est la plus lointaine qui décide',
+  finDeCure({
+    programmes: [CURE, { id: 'c2', date_validation: '2027-03-01T00:00:00Z' }],
+    lignes: [...LIGNES, { programme_id: 'c2', technologie: 'luxo', seances_prevues: 20 }],
+  }).toISOString().slice(0, 10) === '2027-08-01',
+  '20 luxo = 5 mois à partir du 1er mars');
+
+p('une cliente sans rien dans la V2 : aucune date',
+  finDeCure({}) === null && finDeCure({ programmes: [], lignes: [], seances: [] }) === null);
+
+{
+  /* Ce qui arrive de la V2 peut être incomplet : une ligne orpheline, une
+     date vide, un nombre en texte. Rien ne doit lever d'exception. */
+  const ABIMEES = [
+    { programmes: [{ id: 'x', date_validation: 'pas une date' }], lignes: [] },
+    { programmes: [{ id: 'x', date_validation: '2026-09-01' }], lignes: [{ programme_id: 'autre', seances_prevues: 10 }] },
+    { programmes: [{ id: 'x', date_validation: '2026-09-01' }], lignes: [{ programme_id: 'x', seances_prevues: '12' }] },
+    { programmes: [null], lignes: [null], seances: [null] },
+    { seances: [{ date_seance: '' }] },
+  ];
+  let ok = true;
+  let detail = '';
+  for (const cas of ABIMEES) {
+    try {
+      finDeCure(cas);
+    } catch (e) {
+      ok = false;
+      detail = e.message;
+    }
+  }
+  p('une réponse V2 incomplète ne lève jamais d\'exception', ok, detail);
+}
+
+p('un nombre de séances écrit en texte compte quand même',
+  dureeDUneCure([{ technologie: 'luxo', seances_prevues: '20' }]) === 5,
+  'PostgREST renvoie parfois les entiers en chaîne');
+
+/* ------------------------------------------------------------------ */
+/* 11. La règle doit rester testable                                   */
 /* ------------------------------------------------------------------ */
 /*
   Le jour où `acces.ts` importera Supabase, React ou le client Stripe, ces

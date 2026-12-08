@@ -28,6 +28,12 @@ from = "/api/profil"
 to = "/.netlify/functions/profil"
 status = 200
 
+# --- L'accès : jusqu'à quand l'application est comprise dans sa cure ------
+[[redirects]]
+from = "/api/acces"
+to = "/.netlify/functions/acces"
+status = 200
+
 [[redirects]]
 from = "/*"
 to = "/index.html"
