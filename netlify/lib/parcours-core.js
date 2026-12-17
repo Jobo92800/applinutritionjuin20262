@@ -116,6 +116,22 @@ export const db = {
       body: JSON.stringify(donnees),
     }),
   supprimer: (table, requete) => rest(`/${table}?${requete}`, { method: 'DELETE' }),
+  /*
+    Créer une ligne, ou ne rien faire si la clé existe déjà. Renvoie la ligne
+    créée, ou `null` si elle était déjà là.
+
+    C'est une opération ATOMIQUE, et c'est tout son intérêt : « lire puis
+    écrire si absent » laisse passer deux webhooks arrivés en même temps,
+    tous les deux voyant la table vide. Ici, PostgreSQL tranche.
+  */
+  async creerSiNouveau(table, donnees, cles) {
+    const lignes = await rest(`/${table}?on_conflict=${cles}`, {
+      method: 'POST',
+      headers: { Prefer: 'resolution=ignore-duplicates,return=representation' },
+      body: JSON.stringify(donnees),
+    });
+    return lignes && lignes.length ? lignes[0] : null;
+  },
 };
 
 /* --------------------------------------------------------------- Storage --- */

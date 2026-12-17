@@ -30,6 +30,11 @@ import {
 import {
   moisAccordes, ajouterMois, finDUneCure, finDeCure, MARGE_APRES_DERNIERE_SEANCE_JOURS,
 } from '../../netlify/lib/cure-v2.js';
+import {
+  finDePeriode,
+  nouvelleFinDAbonnement as nouvelleFinCoteServeur,
+  EVENEMENTS_TRAITES, abonnementConcerne, profilConcerne,
+} from '../../netlify/lib/stripe-core.js';
 
 const T = [];
 const p = (nom, resultat, detail = '') => T.push([nom, resultat, detail]);
@@ -409,6 +414,159 @@ p('une cliente sans rien dans la V2 : aucune date',
     }
   }
   p('une réponse V2 incomplète ne lève jamais d\'exception', ok, detail);
+}
+
+/* ------------------------------------------------------------------ */
+/* 12. L'abonnement : ce que le webhook déduit d'un événement Stripe    */
+/* ------------------------------------------------------------------ */
+/*
+  Ici on éprouve de l'argent. Les deux fautes à rendre impossibles :
+
+    - COMPTER DEUX FOIS. Stripe renvoie ses événements quand il doute de
+      notre réception ; un webhook qui ajoute un mois à chaque réception
+      offrirait des mois au hasard des aléas du réseau.
+
+    - RACCOURCIR UN ACCÈS PAYÉ. Un événement ancien rejoué annonce une fin
+      de période passée. L'appliquer retirerait un mois à une cliente qui a
+      payé — et c'est elle qui appellerait le centre.
+*/
+{
+  const secondes = (iso) => Math.floor(new Date(iso).getTime() / 1000);
+
+  /* -- la fin de période, lue sur l'abonnement -- */
+
+  p('la fin de période se lit sur l\'abonnement',
+    finDePeriode({ current_period_end: secondes('2027-01-08T10:00:00.000Z') })
+      ?.toISOString() === '2027-01-08T10:00:00.000Z');
+
+  /*
+    Stripe a déplacé cette donnée vers les lignes de l'abonnement au fil des
+    versions de son API. Le jour d'une mise à jour de la bibliothèque n'est
+    pas un jour où l'on veut perdre les dates d'accès de tout le monde.
+  */
+  p('la fin de période se lit aussi sur la ligne d\'abonnement',
+    finDePeriode({ items: { data: [{ current_period_end: secondes('2027-02-08T10:00:00.000Z') }] } })
+      ?.toISOString() === '2027-02-08T10:00:00.000Z');
+
+  p('un abonnement sans fin de période ne donne aucune date',
+    finDePeriode({}) === null && finDePeriode(null) === null);
+
+  /*
+    Zéro, une chaîne, un négatif : des données abîmées, pas une date de 1970.
+    Écrire 1970 fermerait l'accès d'une cliente qui vient de payer.
+  */
+  p('une fin de période abîmée ne donne aucune date',
+    finDePeriode({ current_period_end: 0 }) === null
+    && finDePeriode({ current_period_end: -5 }) === null
+    && finDePeriode({ current_period_end: '1767000000' }) === null);
+
+  /* -- on ne raccourcit jamais -- */
+
+  p('un événement en retard ne retire pas un mois payé',
+    nouvelleFinCoteServeur('2027-03-08T10:00:00.000Z', new Date('2027-01-08T10:00:00.000Z'))
+      ?.toISOString() === '2027-03-08T10:00:00.000Z');
+
+  p('un paiement qui prolonge, prolonge',
+    nouvelleFinCoteServeur('2027-01-08T10:00:00.000Z', new Date('2027-02-08T10:00:00.000Z'))
+      ?.toISOString() === '2027-02-08T10:00:00.000Z');
+
+  p('une première souscription part de rien',
+    nouvelleFinCoteServeur(null, new Date('2027-01-08T10:00:00.000Z'))
+      ?.toISOString() === '2027-01-08T10:00:00.000Z');
+
+  /*
+    LE CONTRÔLE QUI COMPTE VRAIMENT : le serveur et le navigateur portent la
+    même règle, recopiée faute de code partagé. Si l'une change sans l'autre,
+    c'est ici que ça se voit — et non chez une cliente.
+  */
+  {
+    const cas = [
+      [null, null],
+      [null, '2027-01-08T10:00:00.000Z'],
+      ['2027-01-08T10:00:00.000Z', null],
+      ['2027-01-08T10:00:00.000Z', '2027-03-08T10:00:00.000Z'],
+      ['2027-03-08T10:00:00.000Z', '2027-01-08T10:00:00.000Z'],
+      ['2027-01-08T10:00:00.000Z', '2027-01-08T10:00:00.000Z'],
+    ];
+    const divergence = cas.find(([a, b]) => {
+      const x = nouvelleFinDAbonnement(a, b);
+      const y = nouvelleFinCoteServeur(a, b);
+      return (x === null) !== (y === null)
+        || (x && y && x.getTime() !== y.getTime());
+    });
+    p('serveur et navigateur donnent la même date', !divergence,
+      divergence ? `diverge sur ${JSON.stringify(divergence)}` : '');
+  }
+
+  /* -- à qui appartient l'événement, et quel abonnement -- */
+
+  p('la session de paiement désigne son abonnement',
+    abonnementConcerne({
+      type: 'checkout.session.completed',
+      data: { object: { subscription: 'sub_1', client_reference_id: 'profil-1' } },
+    }) === 'sub_1');
+
+  p('un événement d\'abonnement est l\'abonnement',
+    abonnementConcerne({
+      type: 'customer.subscription.updated',
+      data: { object: { id: 'sub_2' } },
+    }) === 'sub_2');
+
+  p('une facture désigne son abonnement',
+    abonnementConcerne({ type: 'invoice.paid', data: { object: { subscription: 'sub_3' } } }) === 'sub_3'
+    && abonnementConcerne({
+      type: 'invoice.paid',
+      data: { object: { parent: { subscription_details: { subscription: 'sub_4' } } } },
+    }) === 'sub_4');
+
+  p('les métadonnées de l\'abonnement priment pour retrouver la cliente',
+    profilConcerne(
+      { type: 'checkout.session.completed', data: { object: { client_reference_id: 'autre' } } },
+      { metadata: { profil_id: 'profil-1' } },
+    ) === 'profil-1');
+
+  p('à défaut, la session de paiement dit qui c\'est',
+    profilConcerne(
+      { type: 'checkout.session.completed', data: { object: { client_reference_id: 'profil-2' } } },
+      {},
+    ) === 'profil-2');
+
+  /* -- l'échec de prélèvement est écouté, mais ne coupe rien -- */
+
+  p('l\'échec de prélèvement est bien écouté',
+    EVENEMENTS_TRAITES.has('invoice.payment_failed'));
+
+  p('un événement inconnu n\'est pas traité',
+    !EVENEMENTS_TRAITES.has('customer.created')
+    && !EVENEMENTS_TRAITES.has('charge.refunded'));
+
+  /*
+    Le webhook n'écrit QUE `acces_abonnement_jusqu_au`. Le jour où quelqu'un
+    y ajoutera `acces_cure_jusqu_au`, les deux sources se marcheront dessus
+    et une panne de la V2 pourra fermer l'accès d'une cliente qui paie.
+  */
+  {
+    const source = readFileSync(
+      new URL('../../netlify/functions/stripe-webhook.js', import.meta.url), 'utf8');
+    p('le webhook ne touche pas à la date de cure',
+      !source.includes('acces_cure_jusqu_au:'));
+    p('le webhook vérifie la signature avant de lire le contenu',
+      source.indexOf('constructEvent') < source.indexOf('EVENEMENTS_TRAITES.has'));
+    p('le webhook lit le corps brut, jamais du JSON relu',
+      source.includes('await req.text()') && !source.includes('await req.json()'));
+  }
+
+  /*
+    Et aucune clé Stripe ne doit porter le préfixe `VITE_` : Vite recopie ces
+    variables-là dans le JavaScript servi au navigateur.
+  */
+  {
+    const source = readFileSync(
+      new URL('../../netlify/lib/stripe-core.js', import.meta.url), 'utf8');
+    const fautes = (source.match(/process\.env\.VITE_[A-Z_]*/g) || []);
+    p('aucune clé Stripe n\'est exposée au navigateur', fautes.length === 0,
+      fautes.join(', '));
+  }
 }
 
 /* ------------------------------------------------------------------ */

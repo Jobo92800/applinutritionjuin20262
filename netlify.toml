@@ -34,6 +34,21 @@ from = "/api/acces"
 to = "/.netlify/functions/acces"
 status = 200
 
+# --- L'abonnement : Stripe ------------------------------------------------
+[[redirects]]
+from = "/api/abonnement-creer"
+to = "/.netlify/functions/abonnement-creer"
+status = 200
+[[redirects]]
+from = "/api/abonnement-portail"
+to = "/.netlify/functions/abonnement-portail"
+status = 200
+# Appelé par Stripe, jamais par le navigateur. La signature fait l'authentification.
+[[redirects]]
+from = "/api/stripe-webhook"
+to = "/.netlify/functions/stripe-webhook"
+status = 200
+
 [[redirects]]
 from = "/*"
 to = "/index.html"
