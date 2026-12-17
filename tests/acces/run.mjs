@@ -25,7 +25,7 @@ import { readFileSync } from 'node:fs';
 import {
   accesOuvert, sourceDeLAcces, finDAcces, finDeLaCure, finDeLAbonnement,
   finDeLAbonnementAvecGrace, joursAvantLaFin, nouvelleFinDAbonnement,
-  GRACE_ABONNEMENT_JOURS, verrouiller,
+  GRACE_ABONNEMENT_JOURS, verrouiller, preavis, PREAVIS_JOURS,
 } from '../../src/lib/acces.ts';
 import {
   moisAccordes, ajouterMois, finDUneCure, finDeCure, MARGE_APRES_DERNIERE_SEANCE_JOURS,
@@ -666,6 +666,54 @@ p('une cliente sans rien dans la V2 : aucune date',
   p('une seule porte, posée dans App.tsx avant toute page',
     app.includes('verrouiller(VERROU_ACCES, acces)')
     && app.indexOf('verrouiller(VERROU_ACCES') < app.indexOf('const renderPage'));
+}
+
+/* ------------------------------------------------------------------ */
+/* 14. Le préavis : prévenir, sans inquiéter celles qui n'ont rien     */
+/*     à craindre                                                      */
+/* ------------------------------------------------------------------ */
+{
+  const cureDans = (j) => ({ acces_cure_jusqu_au: dans(j), acces_abonnement_jusqu_au: null, role: 'user' });
+
+  p('une cure qui se termine dans 10 jours : on prévient',
+    preavis(cureDans(10), MAINTENANT)?.jours === 10);
+  p('et on donne la date, pas seulement un compte à rebours',
+    preavis(cureDans(10), MAINTENANT)?.fin instanceof Date);
+  p('une cure qui court encore 3 mois : on ne dit rien',
+    preavis(cureDans(90), MAINTENANT) === null);
+  p('le seuil est bien celui annoncé',
+    preavis(cureDans(PREAVIS_JOURS - 1), MAINTENANT) !== null
+    && preavis(cureDans(PREAVIS_JOURS + 1), MAINTENANT) === null);
+  p('une cure déjà terminée ne déclenche pas de préavis — c\'est le verrou qui prend le relais',
+    preavis({ acces_cure_jusqu_au: ilYA(2), acces_abonnement_jusqu_au: null, role: 'user' },
+      MAINTENANT) === null);
+
+  /*
+    LE PIÈGE À NE JAMAIS REFAIRE. Un abonnement se renouvelle tout seul : sa
+    date avance d'un mois à chaque prélèvement. Prévenir une abonnée de sa
+    « fin d'accès » lui annoncerait chaque mois une catastrophe qui n'arrive
+    pas. C'est faux, et c'est inquiétant pour rien.
+  */
+  p('une abonnée n\'est JAMAIS prévenue d\'une fin — son abonnement se renouvelle',
+    preavis({ acces_cure_jusqu_au: null, acces_abonnement_jusqu_au: dans(3), role: 'user' },
+      MAINTENANT) === null);
+  p('ni une abonnée dont la cure court encore en parallèle',
+    preavis({ acces_cure_jusqu_au: dans(5), acces_abonnement_jusqu_au: dans(40), role: 'user' },
+      MAINTENANT) === null);
+
+  p('un compte admin n\'est pas prévenu d\'une fin qui n\'existe pas',
+    preavis({ acces_cure_jusqu_au: null, acces_abonnement_jusqu_au: null, role: 'admin' },
+      MAINTENANT) === null);
+  p('rien de connu : rien à dire',
+    preavis(null, MAINTENANT) === null && preavis(undefined, MAINTENANT) === null);
+
+  /* Le bandeau ne doit pas pousser : pas de bouton rose, pas d'urgence. */
+  const bandeau = readFileSync(
+    new URL('../../src/components/BandeauFinDAcces.tsx', import.meta.url), 'utf8');
+  p('le bandeau n\'emprunte pas le rose, réservé à l\'action de l\'écran',
+    !bandeau.includes('bouton-action') && !bandeau.includes('bg-mab-rose'));
+  p('et il peut se fermer',
+    bandeau.includes('aria-label="Masquer ce message'));
 }
 
 /* ------------------------------------------------------------------ */

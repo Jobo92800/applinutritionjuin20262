@@ -6,12 +6,18 @@ import RecipeModal from './RecipeModal';
 import { Recipe } from '../types';
 import { aujourdhuiIso, lundiDeLaSemaine } from '../lib/dateLocale';
 import { imc, imcAffiche, categorieImc, SANS_TAILLE } from '../lib/imc';
+import BandeauFinDAcces from './BandeauFinDAcces';
+import { ABONNEMENT } from '../lib/fonctionnalites';
+import type { EtatDacces } from '../lib/accesApi';
 
 interface DashboardProps {
   onPageChange: (page: string) => void;
+  /* L'accès relevé par `App`. `undefined` tant qu'on ne sait pas : le
+     bandeau ne s'affiche alors pas, ce qui est le bon défaut. */
+  acces?: EtatDacces | null;
 }
 
-export default function Dashboard({ onPageChange }: DashboardProps) {
+export default function Dashboard({ onPageChange, acces }: DashboardProps) {
   const { user } = useAuth();
   const { recipes, mealPlans, weightEntries, addWeightEntry } = useData();
   const [selectedRecipe, setSelectedRecipe] = React.useState<Recipe | null>(null);
@@ -104,6 +110,16 @@ export default function Dashboard({ onPageChange }: DashboardProps) {
 
   return (
     <div className="space-y-8">
+      {/*
+        Le préavis, tout en haut parce que c'est une information datée — mais
+        discret, et refermable. Tant que `ABONNEMENT` est fermé, seuls les
+        comptes `admin` le voient : annoncer une fin d'accès sans pouvoir
+        proposer la suite ne ferait qu'inquiéter.
+      */}
+      {(ABONNEMENT || user?.role === 'admin') && (
+        <BandeauFinDAcces etat={acces} onSAbonner={() => onPageChange('account')} />
+      )}
+
       {/*
         Le seul moment « profond » de l'application : la charte interdit le
         dégradé en fond de bloc, mais réserve `degrade-profond` à ce qu'on veut

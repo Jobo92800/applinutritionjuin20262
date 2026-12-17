@@ -249,3 +249,56 @@ export function verrouiller(
   if (!etat) return false;
   return !accesOuvert(etat, maintenant);
 }
+
+/** Combien de jours avant la fin on commence à prévenir. */
+export const PREAVIS_JOURS = 30;
+
+export interface Preavis {
+  /** Jours entiers restants, toujours ≥ 0. */
+  jours: number;
+  /** La date à laquelle la porte se refermera. */
+  fin: Date;
+}
+
+/**
+ * Faut-il prévenir cette cliente que son accès approche de sa fin ?
+ *
+ * POURQUOI UN PRÉAVIS EXISTE
+ *
+ * Le verrou, sans préavis, fait passer quelqu'un de « tout va bien » à
+ * « votre accès est terminé » sans transition. La clientèle est âgée et
+ * vient des centres : l'apprendre par un écran fermé est la plus mauvaise
+ * façon possible. Trente jours laissent le temps de s'abonner, d'en parler
+ * à sa thérapeute, ou simplement de décider que non.
+ *
+ * ON NE PRÉVIENT QUE LES CURES, ET C'EST IMPORTANT
+ *
+ * Un abonnement en cours se renouvelle tout seul : sa date avance d'un mois
+ * à chaque prélèvement. Afficher « votre accès se termine dans 6 jours » à
+ * une abonnée serait faux ET inquiétant — elle verrait ce message chaque
+ * mois, pour un renouvellement qui se fait sans elle. Une cure, elle, ne se
+ * renouvelle pas : sa fin est une vraie fin.
+ *
+ * (Le cas d'une abonnée qui a résilié n'est pas couvert ici : on ne stocke
+ * pas cet état, seulement la date payée. Elle garde son accès jusqu'au
+ * bout, puis arrive sur l'écran de fin. Si on veut la prévenir un jour, il
+ * faudra écouter `customer.subscription.deleted` et retenir le fait.)
+ *
+ * Renvoie `null` quand il n'y a rien à dire : accès déjà fermé, accès qui
+ * court encore longtemps, abonnement, compte admin, ou rien de connu.
+ */
+export function preavis(
+  droits: DroitsDacces | null | undefined,
+  maintenant: Date = new Date(),
+  seuilJours: number = PREAVIS_JOURS,
+): Preavis | null {
+  if (!droits) return null;
+  if (sourceDeLAcces(droits, maintenant) !== 'cure') return null;
+  const fin = finDeLaCure(droits);
+  if (!fin) return null;
+  const restant = fin.getTime() - maintenant.getTime();
+  if (restant <= 0) return null;
+  const jours = Math.ceil(restant / (24 * 60 * 60 * 1000));
+  if (jours > seuilJours) return null;
+  return { jours, fin };
+}

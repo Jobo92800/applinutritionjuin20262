@@ -155,7 +155,7 @@ function AppContent() {
   const renderPage = () => {
     switch (currentPage) {
       case 'dashboard':
-        return <Dashboard onPageChange={setCurrentPage} />;
+        return <Dashboard onPageChange={setCurrentPage} acces={acces} />;
       case 'recipes':
         return <RecipeList />;
       case 'podcasts':
@@ -171,13 +171,13 @@ function AppContent() {
       case 'progress':
         return <ProgressTracking />;
       case 'food-analysis':
-        return ANALYSE_PHOTO ? <FoodAnalysis /> : <Dashboard onPageChange={setCurrentPage} />;
+        return ANALYSE_PHOTO ? <FoodAnalysis /> : <Dashboard onPageChange={setCurrentPage} acces={acces} />;
       case 'account':
         return <AccountProfile />;
       case 'admin':
-        return user.role === 'admin' ? <AdminPanel /> : <Dashboard onPageChange={setCurrentPage} />;
+        return user.role === 'admin' ? <AdminPanel /> : <Dashboard onPageChange={setCurrentPage} acces={acces} />;
       default:
-        return <Dashboard onPageChange={setCurrentPage} />;
+        return <Dashboard onPageChange={setCurrentPage} acces={acces} />;
     }
   };
 
