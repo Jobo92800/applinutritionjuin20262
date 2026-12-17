@@ -554,6 +554,22 @@ p('une cliente sans rien dans la V2 : aucune date',
       source.indexOf('constructEvent') < source.indexOf('EVENEMENTS_TRAITES.has'));
     p('le webhook lit le corps brut, jamais du JSON relu',
       source.includes('await req.text()') && !source.includes('await req.json()'));
+
+    /*
+      LE CONTRÔLE NÉ D'UNE COURSE RÉELLE. Le 17 décembre 2026, le premier
+      paiement d'essai a produit trois événements dans la même seconde, dont
+      deux ont lu un profil encore vide alors que le premier venait d'y
+      écrire la date. Sans conséquence ce jour-là, parce qu'on écrit une date
+      absolue et non un « +1 mois ». Mais un vieil événement rejoué croisant
+      un nouveau pourrait écrire par-dessus lui.
+
+      La garde doit donc rester DANS la requête, où PostgreSQL arbitre, et
+      pas seulement dans le calcul au-dessus. Si quelqu'un la retire en
+      « simplifiant », ce contrôle tombe.
+    */
+    p('l\'écriture de la date porte sa garde dans la requête',
+      source.includes('acces_abonnement_jusqu_au.is.null')
+      && source.includes('acces_abonnement_jusqu_au.lt.'));
   }
 
   /*
