@@ -106,7 +106,7 @@ export default async (req) => {
       ferait sauter ou revoir des lignes d'un paquet à l'autre.
     */
     const lignes = await db.lire('profiles',
-      'select=id,email,role,subscription_tier,acces_cure_jusqu_au'
+      'select=id,email,name,created_at,role,subscription_tier,acces_cure_jusqu_au'
       + `&role=eq.user&order=id.asc&offset=${depuis}&limit=${taille}`);
 
     const compte = {
@@ -118,6 +118,17 @@ export default async (req) => {
       v2Muette: 0,      /* la V2 n'a pas répondu pour cette cliente           */
     };
     const exemples = [];
+    /*
+      LES ADRESSES SANS FICHE, NOMMÉES. Au premier balayage, le 17 décembre
+      2026, elles étaient 49 sur 206 — et le décompte seul ne dit pas si ce
+      sont des comptes d'essai, des inscriptions spontanées, ou des clientes
+      de centre inscrites avec une autre adresse que celle de leur fiche. La
+      proportion change tout : verrouiller la troisième catégorie serait une
+      erreur. On les liste donc, avec leur nom et leur date d'inscription,
+      pour qu'un humain tranche en les regardant.
+    */
+    const orphelines = [];
+    const sansContrat = [];
 
     await parPaquets(lignes, DE_FRONT, async (profil) => {
       let v2;
@@ -130,8 +141,18 @@ export default async (req) => {
       if (!v2.v2) { compte.v2Muette += 1; return; }
 
       if (!v2.fin) {
-        if (v2.cures > 0) compte.sansCure += 1;
-        else compte.sansFiche += 1;
+        const carte = {
+          email: profil.email,
+          nom: profil.name || null,
+          inscriteLe: profil.created_at || null,
+        };
+        if (v2.cures > 0) {
+          compte.sansCure += 1;
+          if (sansContrat.length < 60) sansContrat.push(carte);
+        } else {
+          compte.sansFiche += 1;
+          if (orphelines.length < 60) orphelines.push(carte);
+        }
         return;
       }
 
@@ -178,7 +199,10 @@ export default async (req) => {
         + Object.entries(compte).map(([k, v]) => `${k}=${v}`).join(' '),
     });
 
-    return json(200, { simulation, depuis, traites: total, suivant, compte, exemples });
+    return json(200, {
+      simulation, depuis, traites: total, suivant, compte,
+      exemples, orphelines, sansContrat,
+    });
   } catch (e) {
     console.error('Recalcul en masse :', e?.message || e, 'ip', ipDe(req));
     return json(500, { erreur: 'reessayer' });

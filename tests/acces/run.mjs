@@ -755,6 +755,23 @@ p('une cliente sans rien dans la V2 : aucune date',
     !source.includes('acces_abonnement_jusqu_au:'));
   p('il avance par paquets, pour ne pas dépasser le temps accordé',
     source.includes('suivant') && source.includes('offset='));
+
+  /*
+    L'ÉTIQUETTE « ESSAI ? » RESTE UN INDICE D'ÉCRAN, JAMAIS UNE DÉCISION.
+    Si le serveur se mettait un jour à reconnaître les comptes d'essai à
+    leur adresse, il finirait par en exclure — et une vraie cliente nommée
+    Testud, ou inscrite avec une adresse en `+`, serait traitée à part sans
+    que personne ne l'ait voulu. Le tri se fait à l'œil, dans la liste.
+  */
+  const sansCommentaires = source.replace(/\/\*[\s\S]*?\*\//g, '');
+  p('le serveur ne juge jamais un compte d\'après son adresse',
+    !/email\s*\.\s*(includes|match|search|toLowerCase)/.test(sansCommentaires)
+    && !/\.test\(\s*\w*\.?email/.test(sansCommentaires));
+
+  const ecran = readFileSync(
+    new URL('../../src/components/RecalculDesAcces.tsx', import.meta.url), 'utf8');
+  p('et l\'écran montre TOUTES les adresses, sans en masquer aucune',
+    ecran.includes('cartes.map') && !ecran.includes('cartes.filter(peutEtreUnTest).map'));
 }
 
 /* ------------------------------------------------------------------ */

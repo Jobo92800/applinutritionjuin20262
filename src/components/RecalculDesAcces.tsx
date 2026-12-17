@@ -43,6 +43,20 @@ interface Exemple {
   email: string; enBase: string | null; calculee: string;
   cures: number; mois: number | null;
 }
+interface Carte { email: string; nom: string | null; inscriteLe: string | null; }
+
+/*
+  UN INDICE, PAS UN VERDICT. Ces motifs repèrent les comptes qui RESSEMBLENT
+  à des essais. Ils ne décident rien et ne sont jamais utilisés pour filtrer
+  ou pour écrire : ils mettent simplement une étiquette discrète, pour qu'un
+  œil humain aille plus vite dans une liste de cinquante lignes. Une vraie
+  cliente peut très bien s'appeler Testud.
+*/
+const SENT_LE_TEST = /test|essai|demo|exemple|jetable|\+/i;
+const peutEtreUnTest = (c: Carte) =>
+  SENT_LE_TEST.test(c.email) || SENT_LE_TEST.test(c.nom || '');
+
+const enJour = (v: string | null) => (v ? v.slice(0, 10) : '—');
 
 const VIDE: Compte = {
   prolongees: 0, inchangees: 0, raccourcies: 0, sansCure: 0, sansFiche: 0, v2Muette: 0,
@@ -57,11 +71,60 @@ const LIBELLES: Array<[keyof Compte, string, string]> = [
   ['v2Muette', 'La V2 n\'a pas répondu', 'à relancer — rien n\'a été décidé pour celles-ci'],
 ];
 
+/* Une liste de comptes à trier, avec l'indice « peut-être un essai ». */
+function ListeDeComptes({
+  titre, aide, cartes,
+}: { titre: string; aide: string; cartes: Carte[] }) {
+  const essais = cartes.filter(peutEtreUnTest).length;
+  return (
+    <div className="mt-4">
+      <p className="surtitre mb-2">{titre} — {cartes.length}</p>
+      <p className="mb-2 max-w-texte text-xs leading-relaxed text-ardoise-700">{aide}</p>
+      {essais > 0 && (
+        <p className="mb-2 text-xs text-ardoise-700">
+          {essais} ressemble{essais > 1 ? 'nt' : ''} à des comptes d'essai (adresse ou
+          nom). C'est un indice, pas un verdict — vérifiez avant de conclure.
+        </p>
+      )}
+      <div className="max-h-80 overflow-auto rounded-2xl border border-mab-filet">
+        <table className="w-full text-xs">
+          <thead className="sticky top-0 bg-mab-wash text-left text-mab-aqua-texte">
+            <tr>
+              <th className="p-2 font-semibold">Adresse</th>
+              <th className="p-2 font-semibold">Nom</th>
+              <th className="p-2 font-semibold">Inscrite le</th>
+              <th className="p-2 font-semibold"> </th>
+            </tr>
+          </thead>
+          <tbody>
+            {cartes.map((c) => (
+              <tr key={c.email} className="border-t border-mab-filet">
+                <td className="p-2">{c.email}</td>
+                <td className="p-2">{c.nom || '—'}</td>
+                <td className="p-2 tabular-nums">{enJour(c.inscriteLe)}</td>
+                <td className="p-2">
+                  {peutEtreUnTest(c) && (
+                    <span className="rounded-full bg-mab-wash-2 px-2 py-0.5 text-mab-aqua-texte">
+                      essai ?
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export default function RecalculDesAcces() {
   const [enCours, setEnCours] = React.useState<false | 'simulation' | 'ecriture'>(false);
   const [avancement, setAvancement] = React.useState(0);
   const [compte, setCompte] = React.useState<Compte | null>(null);
   const [exemples, setExemples] = React.useState<Exemple[]>([]);
+  const [orphelines, setOrphelines] = React.useState<Carte[]>([]);
+  const [sansContrat, setSansContrat] = React.useState<Carte[]>([]);
   const [erreur, setErreur] = React.useState<string | null>(null);
   const [mode, setMode] = React.useState<'simulation' | 'ecriture' | null>(null);
   /* Une simulation a-t-elle été menée à son terme ? Tant que non, on n'écrit pas. */
@@ -72,10 +135,14 @@ export default function RecalculDesAcces() {
     setErreur(null);
     setCompte(null);
     setExemples([]);
+    setOrphelines([]);
+    setSansContrat([]);
     setAvancement(0);
 
     const cumul: Compte = { ...VIDE };
     const vus: Exemple[] = [];
+    const sansFiche: Carte[] = [];
+    const sansCure: Carte[] = [];
     let depuis: number | null = 0;
 
     try {
@@ -101,10 +168,14 @@ export default function RecalculDesAcces() {
           cumul[cle] += resultat.compte?.[cle] || 0;
         }
         for (const e of resultat.exemples || []) if (vus.length < 20) vus.push(e);
+        for (const c of resultat.orphelines || []) sansFiche.push(c);
+        for (const c of resultat.sansContrat || []) sansCure.push(c);
 
         setAvancement((n) => n + (resultat.traites || 0));
         setCompte({ ...cumul });
         setExemples([...vus]);
+        setOrphelines([...sansFiche]);
+        setSansContrat([...sansCure]);
         depuis = resultat.suivant;
       }
       setMode(simulation ? 'simulation' : 'ecriture');
@@ -202,6 +273,22 @@ export default function RecalculDesAcces() {
               </tbody>
             </table>
           </div>
+
+          {orphelines.length > 0 && (
+            <ListeDeComptes
+              titre="Aucune fiche dans la V2"
+              aide={`Ces adresses ne correspondent à aucune cliente de la V2. Tant qu'elles n'ont pas été triées, le verrou ne doit pas s'ouvrir : une cliente de centre inscrite avec une autre adresse que celle de sa fiche se retrouverait dehors sans raison.`}
+              cartes={orphelines}
+            />
+          )}
+
+          {sansContrat.length > 0 && (
+            <ListeDeComptes
+              titre="Fiche trouvée, aucun contrat validé"
+              aide="Elles existent bien dans la V2, mais aucune cure n'y est signée. À regarder au cas par cas."
+              cartes={sansContrat}
+            />
+          )}
 
           {exemples.length > 0 && (
             <div className="mt-4">
