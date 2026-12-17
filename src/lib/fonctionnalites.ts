@@ -61,3 +61,23 @@ export const CELEBRATION_BADGES = false;
  * attendent la validation de Flora : 2 au pire.
  */
 export const COMPOSER_LA_SEMAINE = true;
+
+/**
+ * L'abonnement à 4,99 €/mois, et le bouton qui y mène.
+ *
+ * Fermé au 17 décembre 2026, le temps des essais. Tant qu'il est à `false`,
+ * la carte « Mon abonnement » n'apparaît que pour les comptes `admin` :
+ * l'équipe peut dérouler tout le parcours de paiement en production, avec
+ * les cartes d'essai de Stripe, sans qu'aucune cliente ne voie un bouton
+ * qu'on n'est pas prêt à assumer.
+ *
+ * À passer à `true` le jour de l'ouverture — un centre d'abord. C'est aussi
+ * l'interrupteur qu'on coupe en trente secondes si quelque chose se passe
+ * mal, sans redéployer dans l'urgence.
+ *
+ * ATTENTION, à vérifier avant de le passer à `true` : que les variables
+ * Stripe de Netlify portent bien des clés RÉELLES (`sk_live_…`) et non les
+ * clés d'essai. Une cliente devant une page de paiement en mode essai ne
+ * peut rien payer avec sa vraie carte, et n'y comprendrait rien.
+ */
+export const ABONNEMENT = false;

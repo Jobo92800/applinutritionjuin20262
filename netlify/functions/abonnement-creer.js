@@ -140,8 +140,14 @@ export default async (req) => {
       */
       customer_update: { address: 'auto', name: 'auto' },
       billing_address_collection: 'auto',
-      success_url: `${SITE}/compte?abonnement=merci`,
-      cancel_url: `${SITE}/compte?abonnement=annule`,
+      /*
+        La navigation de l'application se fait par `?page=…` (voir `PAGES`
+        dans `src/App.tsx`), pas par des chemins. Une adresse comme
+        `/compte` retomberait sur le tableau de bord, et la cliente qui
+        vient de payer ne verrait aucune confirmation.
+      */
+      success_url: `${SITE}/?page=account&abonnement=merci`,
+      cancel_url: `${SITE}/?page=account&abonnement=annule`,
     });
 
     await journaliser('abonnement-session', {

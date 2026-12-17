@@ -71,7 +71,7 @@ export default async (req) => {
     const session = await stripe().billingPortal.sessions.create({
       customer: profil.stripe_client_id,
       locale: 'fr',
-      return_url: `${SITE}/compte`,
+      return_url: `${SITE}/?page=account`,
     });
     return json(200, { url: session.url });
   } catch (e) {

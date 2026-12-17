@@ -5,6 +5,8 @@ import { imc, imcAffiche } from '../lib/imc';
 import { useData } from '../contexts/DataContext';
 import { supabase } from '../lib/supabase';
 import PushNotificationSettings from './PushNotificationSettings';
+import MonAbonnement from './MonAbonnement';
+import { ABONNEMENT } from '../lib/fonctionnalites';
 
 export default function AccountProfile() {
   const { user, logout, refreshProfile } = useAuth();
@@ -611,6 +613,15 @@ export default function AccountProfile() {
           </div>
         </div>
       </div>
+
+      {/*
+        Mon abonnement. Tant que l'interrupteur `ABONNEMENT` est fermé, la
+        carte n'apparaît que pour l'équipe : on peut dérouler tout le
+        parcours de paiement en production, avec les cartes d'essai de
+        Stripe, sans qu'aucune cliente ne voie un bouton qu'on n'est pas
+        prêt à assumer.
+      */}
+      {(ABONNEMENT || user?.role === 'admin') && <MonAbonnement />}
 
       {/* Actions dangereuses */}
       <div className="bg-red-50 border border-red-200 rounded-xl p-6">
