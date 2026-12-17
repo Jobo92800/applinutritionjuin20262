@@ -1,0 +1,50 @@
+/*
+  Banc d'aperçu du recalcul en masse : /recalcul.html
+
+  Le serveur est remplacé par des réponses écrites à la main — c'est tout
+  l'intérêt : on voit le tableau de résultats, y compris la liste des
+  « calculs plus courts », sans avoir à faire tourner un vrai balayage sur
+  deux cents clientes.
+
+  Les chiffres imitent le cas réel du 17 décembre 2026 : presque tout le
+  monde sans date, quelques fiches introuvables, et deux cas à regarder.
+*/
+import { createRoot } from 'react-dom/client';
+import RecalculDesAcces from '../../src/components/RecalculDesAcces';
+import '../../src/index.css';
+
+const PAGES = [
+  {
+    traites: 25, suivant: 25,
+    compte: { prolongees: 18, inchangees: 1, raccourcies: 1, sansCure: 3, sansFiche: 2, v2Muette: 0 },
+    exemples: [{ email: 'marie.l@exemple.fr', enBase: '2027-04-02T00:00:00.000Z', calculee: '2027-01-07T00:00:00.000Z', cures: 2, mois: 3 }],
+  },
+  {
+    traites: 25, suivant: 50,
+    compte: { prolongees: 14, inchangees: 0, raccourcies: 1, sansCure: 6, sansFiche: 4, v2Muette: 0 },
+    exemples: [{ email: 'sylvie.b@exemple.fr', enBase: '2027-02-15T00:00:00.000Z', calculee: '2026-12-01T00:00:00.000Z', cures: 1, mois: 6 }],
+  },
+  {
+    traites: 12, suivant: null,
+    compte: { prolongees: 5, inchangees: 0, raccourcies: 0, sansCure: 4, sansFiche: 2, v2Muette: 1 },
+    exemples: [],
+  },
+];
+
+let tour = 0;
+window.fetch = (async (url: string) => {
+  if (String(url).includes('/api/acces-recalcul')) {
+    await new Promise((r) => setTimeout(r, 450));   /* le temps d'une vraie lecture */
+    const page = PAGES[Math.min(tour, PAGES.length - 1)];
+    tour += 1;
+    if (page.suivant === null) tour = 0;
+    return new Response(JSON.stringify(page), { status: 200 });
+  }
+  return new Response('{}', { status: 404 });
+}) as typeof fetch;
+
+createRoot(document.getElementById('racine')!).render(
+  <div className="mx-auto max-w-3xl p-6">
+    <RecalculDesAcces />
+  </div>,
+);

@@ -29,6 +29,7 @@ import {
 } from '../../src/lib/acces.ts';
 import {
   moisAccordes, ajouterMois, finDUneCure, finDeCure, MARGE_APRES_DERNIERE_SEANCE_JOURS,
+  comparerAcces,
 } from '../../netlify/lib/cure-v2.js';
 import {
   finDePeriode,
@@ -714,6 +715,46 @@ p('une cliente sans rien dans la V2 : aucune date',
     !bandeau.includes('bouton-action') && !bandeau.includes('bg-mab-rose'));
   p('et il peut se fermer',
     bandeau.includes('aria-label="Masquer ce message'));
+}
+
+/* ------------------------------------------------------------------ */
+/* 15. Le recalcul en masse : ce qu'il écrit, et ce qu'il refuse       */
+/* ------------------------------------------------------------------ */
+{
+  p('une cliente sans date reçoit la date calculée',
+    comparerAcces(null, new Date(dans(60))) === 'prolongee');
+  p('une date plus lointaine prolonge',
+    comparerAcces(dans(10), new Date(dans(60))) === 'prolongee');
+  p('la même date ne change rien',
+    comparerAcces(dans(60), new Date(dans(60))) === 'inchangee');
+
+  /*
+    LE REFUS QUI PROTÈGE DEUX CENTS PROFILS À LA FOIS. Une V2 qui répond
+    mal, une fiche renommée, un parcours effacé : chacun de ces accidents
+    raccourcirait l'accès de clientes qui n'ont rien demandé, et toutes en
+    même temps. On compte, on montre, on n'écrit pas.
+  */
+  p('une date PLUS COURTE n\'est jamais appliquée',
+    comparerAcces(dans(60), new Date(dans(10))) === 'raccourcie');
+  p('même sur une cure déjà terminée',
+    comparerAcces(dans(5), new Date(ilYA(30))) === 'raccourcie');
+
+  p('une date illisible ne décide de rien',
+    comparerAcces(dans(60), new Date('n\'importe quoi')) === 'inchangee'
+    && comparerAcces(dans(60), null) === 'inchangee');
+
+  /* Et la fonction elle-même : ses trois précautions, lues dans sa source. */
+  const source = readFileSync(
+    new URL('../../netlify/functions/acces-recalcul.js', import.meta.url), 'utf8');
+  p('le recalcul est réservé à l\'administration, rôle relu en base',
+    source.includes("moi?.role !== 'admin'")
+    && source.includes("db.un('profiles'"));
+  p('la simulation est le défaut — écrire est un geste explicite',
+    source.includes('corps.simulation !== false'));
+  p('il n\'écrit jamais la colonne de l\'abonnement',
+    !source.includes('acces_abonnement_jusqu_au:'));
+  p('il avance par paquets, pour ne pas dépasser le temps accordé',
+    source.includes('suivant') && source.includes('offset='));
 }
 
 /* ------------------------------------------------------------------ */

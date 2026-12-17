@@ -10,6 +10,7 @@ import PodcastFormModal from './PodcastFormModal';
 import MessagesPanel from './MessagesPanel';
 import NotificationsPanel from './NotificationsPanel';
 import ClientesPanel from './ClientesPanel';
+import RecalculDesAcces from './RecalculDesAcces';
 import FichesPdfImport from './FichesPdfImport';
 import ImagesEnLot from './ImagesEnLot';
 
@@ -462,7 +463,15 @@ export default function AdminPanel() {
           )}
 
           {activeTab === 'clientes' && (
-            <ClientesPanel />
+            <div className="space-y-6">
+              {/*
+                Le recalcul est posé au-dessus de la liste parce qu'il répond
+                à la question qu'on se pose AVANT de regarder les clientes une
+                par une : combien d'entre elles ont une cure retrouvable ?
+              */}
+              <RecalculDesAcces />
+              <ClientesPanel />
+            </div>
           )}
 
           {activeTab === 'messages' && (

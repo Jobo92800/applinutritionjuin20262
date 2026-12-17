@@ -260,3 +260,32 @@ export async function finDeCureParEmail(email, { cure = null } = {}) {
     v2: true,
   };
 }
+
+/**
+ * Ce qu'on fait d'une date recalculée, face à celle déjà en base.
+ *
+ * Trois réponses, et une seule écrit :
+ *   `prolongee`   — la date calculée est plus lointaine : on l'inscrit ;
+ *   `inchangee`   — c'est déjà la bonne : rien à faire ;
+ *   `raccourcie`  — le calcul donne MOINS : on ne touche à rien.
+ *
+ * POURQUOI ON N'ÉCRIT JAMAIS UNE DATE PLUS COURTE
+ *
+ * Une V2 qui répond mal, une fiche renommée, un parcours effacé par erreur :
+ * n'importe lequel de ces accidents raccourcirait l'accès de clientes qui
+ * n'ont rien demandé, et en masse. Prolonger à tort coûte quelques jours
+ * d'application ; fermer à tort coûte un appel au centre et une cliente qui
+ * ne comprend pas. Les cas « raccourcie » se regardent un par un, à la main.
+ *
+ * (Ce n'est pas un oubli de fermeture : une date passée se ferme toute
+ * seule, puisque la règle d'accès compare à l'heure courante.)
+ */
+export function comparerAcces(enBase, calculee) {
+  if (!calculee) return 'inchangee';
+  const neuve = calculee instanceof Date ? calculee.getTime() : new Date(calculee).getTime();
+  if (!Number.isFinite(neuve)) return 'inchangee';
+  const ancienne = enBase ? new Date(enBase).getTime() : 0;
+  if (!Number.isFinite(ancienne) || ancienne === 0) return 'prolongee';
+  if (ancienne === neuve) return 'inchangee';
+  return ancienne > neuve ? 'raccourcie' : 'prolongee';
+}

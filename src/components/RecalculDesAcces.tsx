@@ -1,0 +1,243 @@
+/*
+  Le recalcul en masse des dates d'accès, côté administration.
+
+  ───────────────────────────────────────────────────────────────────────────
+
+  CE QUE CET ÉCRAN SERT À SAVOIR
+
+  Avant d'ouvrir le verrou, une seule question compte : combien de clientes
+  ont une cure retrouvable dans la V2 ? Le 17 décembre 2026, 204 comptes sur
+  206 n'avaient aucune date, pour une raison bête — le calcul ne se fait
+  qu'au moment où une cliente ouvre l'application, et le mécanisme n'avait
+  que dix jours. Impossible de distinguer « elle n'est pas repassée » de
+  « sa cure est introuvable ».
+
+  Ce bouton tranche la question, en remplissant les dates pour tout le monde
+  d'un coup.
+
+  DEUX BOUTONS, ET L'ORDRE EST IMPOSÉ, PAS CONSEILLÉ
+
+  « Simuler » ne touche à rien et donne le décompte complet. « Écrire »
+  applique — et reste INACTIF tant qu'aucune simulation n'a été faite. Un
+  conseil se contourne par inattention ; une opération sur deux cents
+  profils qu'on ne défait pas d'un clic mérite mieux qu'un conseil.
+
+  Le rose va donc à « Simuler », qui est la vraie première action de cet
+  écran. Mettre le rose sur « Écrire » invitait à faire l'inverse de ce que
+  tout le reste explique.
+
+  ET LE SERVEUR NE RACCOURCIT JAMAIS un accès, même en mode écriture : une
+  date calculée PLUS PROCHE que celle en base est comptée et montrée, pas
+  appliquée. Prolonger à tort coûte quelques jours d'application ; fermer à
+  tort coûte un appel au centre.
+*/
+import React from 'react';
+import { RefreshCw, Loader2, AlertTriangle, Check } from 'lucide-react';
+import { supabase } from '../lib/supabase';
+
+interface Compte {
+  prolongees: number; inchangees: number; raccourcies: number;
+  sansCure: number; sansFiche: number; v2Muette: number;
+}
+interface Exemple {
+  email: string; enBase: string | null; calculee: string;
+  cures: number; mois: number | null;
+}
+
+const VIDE: Compte = {
+  prolongees: 0, inchangees: 0, raccourcies: 0, sansCure: 0, sansFiche: 0, v2Muette: 0,
+};
+
+const LIBELLES: Array<[keyof Compte, string, string]> = [
+  ['prolongees', 'Date ouverte ou prolongée', 'une cure retrouvée, date plus lointaine qu\'en base'],
+  ['inchangees', 'Déjà à jour', 'la date en base est exactement la bonne'],
+  ['raccourcies', 'Calcul plus court', 'jamais appliqué — à regarder une par une'],
+  ['sansCure', 'Fiche sans cure signée', 'la cliente existe dans la V2, aucun contrat validé'],
+  ['sansFiche', 'Aucune fiche dans la V2', 'cet email n\'est rattaché à aucune cliente'],
+  ['v2Muette', 'La V2 n\'a pas répondu', 'à relancer — rien n\'a été décidé pour celles-ci'],
+];
+
+export default function RecalculDesAcces() {
+  const [enCours, setEnCours] = React.useState<false | 'simulation' | 'ecriture'>(false);
+  const [avancement, setAvancement] = React.useState(0);
+  const [compte, setCompte] = React.useState<Compte | null>(null);
+  const [exemples, setExemples] = React.useState<Exemple[]>([]);
+  const [erreur, setErreur] = React.useState<string | null>(null);
+  const [mode, setMode] = React.useState<'simulation' | 'ecriture' | null>(null);
+  /* Une simulation a-t-elle été menée à son terme ? Tant que non, on n'écrit pas. */
+  const [simule, setSimule] = React.useState(false);
+
+  const lancer = async (simulation: boolean) => {
+    setEnCours(simulation ? 'simulation' : 'ecriture');
+    setErreur(null);
+    setCompte(null);
+    setExemples([]);
+    setAvancement(0);
+
+    const cumul: Compte = { ...VIDE };
+    const vus: Exemple[] = [];
+    let depuis: number | null = 0;
+
+    try {
+      const { data } = await supabase.auth.getSession();
+      const jeton = data?.session?.access_token;
+      if (!jeton) throw new Error('Session expirée. Reconnectez-vous.');
+
+      /*
+        On rappelle la route tant qu'elle annonce une suite. Le serveur
+        avance par paquets parce que chaque cliente demande quatre lectures
+        dans la V2 : deux cents d'un coup dépasseraient le temps accordé.
+      */
+      while (depuis !== null) {
+        const reponse: Response = await fetch('/api/acces-recalcul', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${jeton}` },
+          body: JSON.stringify({ simulation, depuis }),
+        });
+        const resultat = await reponse.json();
+        if (!reponse.ok) throw new Error(resultat?.erreur || 'Le recalcul a échoué.');
+
+        for (const cle of Object.keys(cumul) as Array<keyof Compte>) {
+          cumul[cle] += resultat.compte?.[cle] || 0;
+        }
+        for (const e of resultat.exemples || []) if (vus.length < 20) vus.push(e);
+
+        setAvancement((n) => n + (resultat.traites || 0));
+        setCompte({ ...cumul });
+        setExemples([...vus]);
+        depuis = resultat.suivant;
+      }
+      setMode(simulation ? 'simulation' : 'ecriture');
+      if (simulation) setSimule(true);
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : 'Le recalcul a échoué.');
+    } finally {
+      setEnCours(false);
+    }
+  };
+
+  const total = compte
+    ? Object.values(compte).reduce((s, n) => s + n, 0)
+    : 0;
+
+  return (
+    <div className="rounded-2xl border border-mab-filet bg-white p-5">
+      <div className="mb-2 flex items-center gap-2">
+        <RefreshCw className="h-5 w-5 text-mab-aqua-texte" aria-hidden="true" />
+        <h2 className="text-lg font-semibold text-ardoise-900">
+          Recalculer les dates d'accès
+        </h2>
+      </div>
+      <p className="mb-4 max-w-texte text-sm leading-relaxed text-ardoise-700">
+        Relit la V2 pour chaque cliente et inscrit la date jusqu'à laquelle
+        l'application est comprise dans sa cure. Commencez par simuler : rien
+        n'est écrit, et vous voyez exactement ce qui changerait.
+      </p>
+
+      <div className="mb-4 flex flex-wrap gap-3">
+        <button
+          type="button"
+          disabled={enCours !== false}
+          onClick={() => void lancer(true)}
+          className="bouton-action px-6 disabled:opacity-60"
+        >
+          {enCours === 'simulation'
+            ? <><Loader2 className="h-4 w-4 animate-spin" /> Simulation…</>
+            : 'Simuler'}
+        </button>
+        <button
+          type="button"
+          disabled={enCours !== false || !simule}
+          onClick={() => void lancer(false)}
+          title={simule ? undefined : 'Simulez d\'abord : on regarde avant d\'écrire.'}
+          className="bouton-second px-6 disabled:opacity-50"
+        >
+          {enCours === 'ecriture'
+            ? <><Loader2 className="h-4 w-4 animate-spin" /> Écriture…</>
+            : 'Écrire les dates'}
+        </button>
+      </div>
+
+      {!simule && enCours === false && (
+        <p className="mb-4 text-xs text-ardoise-700">
+          « Écrire les dates » s'activera après une simulation complète.
+        </p>
+      )}
+
+      {enCours !== false && (
+        <p className="mb-4 text-sm text-ardoise-700">
+          {avancement} profil{avancement > 1 ? 's' : ''} parcouru{avancement > 1 ? 's' : ''}…
+        </p>
+      )}
+
+      {erreur && (
+        <div className="mb-4 flex gap-2 rounded-2xl border border-mab-filet-rose bg-mab-rose-wash p-3 text-sm text-mab-rose-texte">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{erreur}</span>
+        </div>
+      )}
+
+      {compte && (
+        <div>
+          <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-ardoise-900">
+            {enCours === false && <Check className="h-4 w-4 text-mab-succes" aria-hidden="true" />}
+            {total} profil{total > 1 ? 's' : ''} parcouru{total > 1 ? 's' : ''}
+            {mode === 'simulation' && enCours === false && ' — simulation, rien n\'a été écrit'}
+          </p>
+
+          <div className="overflow-hidden rounded-2xl border border-mab-filet">
+            <table className="w-full text-sm">
+              <tbody>
+                {LIBELLES.map(([cle, titre, explication]) => (
+                  <tr key={cle} className="border-b border-mab-filet last:border-0">
+                    <td className="w-16 p-3 text-right align-top font-semibold tabular-nums text-ardoise-900">
+                      {compte[cle]}
+                    </td>
+                    <td className="p-3">
+                      <span className="font-medium text-ardoise-900">{titre}</span>
+                      <span className="block text-xs text-ardoise-700">{explication}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {exemples.length > 0 && (
+            <div className="mt-4">
+              <p className="surtitre mb-2">Les calculs plus courts, à regarder</p>
+              <div className="overflow-x-auto rounded-2xl border border-mab-filet-rose">
+                <table className="w-full text-xs">
+                  <thead className="bg-mab-rose-wash text-left text-mab-rose-texte">
+                    <tr>
+                      <th className="p-2 font-semibold">Cliente</th>
+                      <th className="p-2 font-semibold">En base</th>
+                      <th className="p-2 font-semibold">Calculé</th>
+                      <th className="p-2 font-semibold">Cures</th>
+                      <th className="p-2 font-semibold">Mois</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {exemples.map((e) => (
+                      <tr key={e.email} className="border-t border-mab-filet">
+                        <td className="p-2">{e.email}</td>
+                        <td className="p-2">{e.enBase?.slice(0, 10) || '—'}</td>
+                        <td className="p-2">{e.calculee.slice(0, 10)}</td>
+                        <td className="p-2">{e.cures}</td>
+                        <td className="p-2">{e.mois ?? '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-2 text-xs text-ardoise-700">
+                Aucune de ces dates n'a été raccourcie. Elles sont montrées pour
+                être vérifiées une par une dans la V2.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

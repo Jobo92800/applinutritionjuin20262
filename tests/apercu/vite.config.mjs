@@ -16,6 +16,7 @@ export default defineConfig({
       /* Les deux seules pièces remplacées. Voir l'en-tête de verrou.tsx. */
       { find: /\.\.\/contexts\/AuthContext$/, replacement: ici('./stub-auth.tsx') },
       { find: /^\.\/MonAbonnement$/, replacement: ici('./stub-abonnement.tsx') },
+      { find: /\.\.\/lib\/supabase$/, replacement: ici('./stub-supabase.tsx') },
     ],
   },
 });

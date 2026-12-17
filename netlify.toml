@@ -34,6 +34,12 @@ from = "/api/acces"
 to = "/.netlify/functions/acces"
 status = 200
 
+# --- Le recalcul en masse, réservé à l'administration ----------------------
+[[redirects]]
+from = "/api/acces-recalcul"
+to = "/.netlify/functions/acces-recalcul"
+status = 200
+
 # --- L'abonnement : Stripe ------------------------------------------------
 [[redirects]]
 from = "/api/abonnement-creer"
