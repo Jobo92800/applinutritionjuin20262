@@ -49,8 +49,17 @@ reconduction, résiliation. C'est ce que décrivent les étapes 1 à 9 ci-dessou
 | Deux colonnes de dates d'accès, la plus lointaine gagne | fait le 8 déc. 2026 |
 | La faille RLS du profil (une cliente pouvait se faire admin) | corrigée le 8 déc. 2026 |
 | `acces_cure_jusqu_au` dérivé de la cure V2 | en production depuis le 8 déc. 2026 |
-| La règle d'accès, pure et testée hors ligne | `src/lib/acces.ts`, 56 contrôles |
-| Du code Stripe | **aucun** — rien n'est commencé |
+| La règle d'accès, pure et testée hors ligne | `src/lib/acces.ts`, 129 contrôles |
+| Le paiement Stripe, de bout en bout, en mode test | éprouvé le 17 déc. 2026 |
+| Le webhook, et son banc d'essai hors ligne | 22 contrôles, sans réseau ni vraie clé |
+| L'écran de fin d'accès | fait — interrupteur `VERROU_ACCES` **fermé** |
+| Le bandeau de préavis à 30 jours | fait — s'affiche avec `ABONNEMENT` |
+| Le recalcul en masse des dates d'accès | fait, lancé une fois : 154 dates retrouvées |
+| Le rôle `therapeute` (jamais verrouillée, aucun pouvoir) | fait le 17 déc. 2026 |
+| Les mentions légales, la case de rétractation, la page CGV | faites le 17 déc. 2026 |
+| L'abonnement proposé aux clientes | **non** — `ABONNEMENT` est à `false` |
+
+**Il ne reste qu'une grande pièce : passer Stripe en mode réel (§8).**
 
 ---
 
@@ -253,9 +262,29 @@ La liste des choses à éprouver, que j'écrirai dans le banc d'essai :
 **À ne faire qu'une fois tout le reste éprouvé.** C'est là que la société, le
 comptable et la banque entrent en jeu.
 
+### Les valeurs à saisir dans Stripe
+
+Relevées dans les registres publics le 17 décembre 2026. **À confronter au
+Kbis avant de les taper** : une erreur ici se retrouve sur chaque facture.
+
+| | |
+| --- | --- |
+| Société | MBDPRO, SAS au capital de 1 000 € |
+| SIRET du siège | 933 748 980 00010 |
+| TVA intracommunautaire | FR54933748980 |
+| Siège | 577 rue des Tamaris, 30240 Le Grau-du-Roi |
+| Immatriculation | RCS Nîmes |
+| Contact affiché aux clientes | contact@mabeautyplus.fr — 06 73 54 96 88 |
+| Directeur de la publication | Nicolas Maurey |
+
+Les mêmes valeurs sont dans `src/lib/societe.ts` : si l'une change, elle doit
+changer aux deux endroits, sinon la facture Stripe et la page des conditions
+se contrediront.
+
+### La marche à suivre
+
 - [ ] Activer le compte Stripe : forme juridique, SIREN, adresse, pièce
-      d'identité du dirigeant, **coordonnées bancaires de la société qui
-      encaisse**.
+      d'identité du dirigeant, **coordonnées bancaires de MBDPRO**.
 - [ ] Renseigner dans Stripe les mentions légales qui apparaîtront **sur les
       factures** des clientes.
 - [ ] Régler le **libellé qui apparaîtra sur le relevé bancaire** de la
