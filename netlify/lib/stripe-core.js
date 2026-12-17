@@ -58,12 +58,28 @@ export function stripe() {
   return client;
 }
 
-/** Les trois réglages sont-ils là ? Renvoie ce qui manque, ou `null`. */
-export function reglagesManquants() {
-  const manque = [];
-  if (!STRIPE_KEY) manque.push('STRIPE_SECRET_KEY');
-  if (!WEBHOOK_SECRET) manque.push('STRIPE_WEBHOOK_SECRET');
-  if (!PRIX_MENSUEL) manque.push('STRIPE_PRICE_MENSUEL');
+/*
+  Les réglages dont CETTE fonction-là a besoin sont-ils là ? Renvoie la liste
+  de ceux qui manquent, ou `null` si tout est en place.
+
+  CHACUNE NE RÉCLAME QUE CE QU'ELLE UTILISE, et ce n'est pas du zèle : le
+  secret du webhook ne sert qu'au webhook. L'exiger pour ouvrir une page de
+  paiement fermerait la souscription le jour où quelqu'un renomme cette
+  variable — et le ferait sans rapport avec la cause.
+
+  C'est aussi ce qui permet de mettre en place les réglages dans l'ordre :
+  on ne peut pas créer le webhook chez Stripe tant que son adresse n'est pas
+  en ligne, donc son secret arrive forcément après les deux autres.
+*/
+const PRESENTS = () => ({
+  STRIPE_SECRET_KEY: STRIPE_KEY,
+  STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
+  STRIPE_PRICE_MENSUEL: PRIX_MENSUEL,
+});
+
+export function reglagesManquants(...noms) {
+  const presents = PRESENTS();
+  const manque = noms.filter((n) => !presents[n]);
   return manque.length ? manque : null;
 }
 

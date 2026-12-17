@@ -73,9 +73,15 @@ export default async (req) => {
   const manque = configManquante();
   if (manque) return manque;
 
-  const absents = reglagesManquants();
+  /* La clé et le secret de signature. Le prix ne le concerne pas. */
+  const absents = reglagesManquants('STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET');
   if (absents) {
     console.error('Réglages Stripe absents :', absents.join(', '));
+    /*
+      Ici on ne nomme rien : l'appelant est censé être Stripe, et un 503 fait
+      réessayer. À un appelant qui n'est pas Stripe, on n'explique pas ce qui
+      nous manque.
+    */
     return json(503, { erreur: 'Service indisponible.' });
   }
 

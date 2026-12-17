@@ -49,10 +49,16 @@ export default async (req) => {
   const manque = configManquante();
   if (manque) return manque;
 
-  const absents = reglagesManquants();
+  /* La clé et le prix. Pas le secret du webhook : il ne sert qu'au webhook. */
+  const absents = reglagesManquants('STRIPE_SECRET_KEY', 'STRIPE_PRICE_MENSUEL');
   if (absents) {
     console.error('Réglages Stripe absents :', absents.join(', '));
-    return json(503, { erreur: 'Le paiement n’est pas encore ouvert.' });
+    /*
+      On nomme ce qui manque. Ce sont des NOMS de variables, déjà lisibles
+      dans le dépôt — aucune valeur n'est révélée — et sans eux une erreur de
+      frappe dans le tableau de bord Netlify se cherche à l'aveugle.
+    */
+    return json(503, { erreur: 'Le paiement n’est pas encore ouvert.', manque: absents });
   }
 
   const compte = await utilisateurDuJeton(jetonDeRequete(req));

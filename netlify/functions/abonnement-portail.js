@@ -52,8 +52,9 @@ export default async (req) => {
   const manque = configManquante();
   if (manque) return manque;
 
-  const absents = reglagesManquants();
-  if (absents) return json(503, { erreur: 'Le paiement n’est pas encore ouvert.' });
+  /* La clé seule : le portail ne vend rien, il gère ce qui existe déjà. */
+  const absents = reglagesManquants('STRIPE_SECRET_KEY');
+  if (absents) return json(503, { erreur: 'Le paiement n’est pas encore ouvert.', manque: absents });
 
   const compte = await utilisateurDuJeton(jetonDeRequete(req));
   if (!compte?.id) return json(401, { erreur: 'Session expirée. Reconnectez-vous.' });
