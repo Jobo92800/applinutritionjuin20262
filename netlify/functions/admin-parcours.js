@@ -475,6 +475,38 @@ export default async (req) => {
         return ok({ fiches });
       }
 
+      /* ------------------------------------------- le rôle d'un compte --- */
+      /*
+        Marquer un compte comme THÉRAPEUTE, ou le rendre à son état de
+        cliente. Né du balayage du 17 décembre 2026 : sur 49 comptes sans
+        fiche dans la V2, beaucoup sont ceux des thérapeutes, qui n'ont pas
+        de cure et n'en auront jamais. Sans ce statut, le verrou les mettrait
+        toutes dehors.
+
+        DEUX VALEURS, ET DEUX SEULEMENT. On ne passe pas `admin` par ici : la
+        promotion à l'administration ne doit pas pouvoir se faire d'un clic
+        depuis une liste de comptes à trier. Elle reste un geste délibéré, en
+        base. Et on REFUSE de toucher à un compte déjà `admin`, pour qu'une
+        fausse manœuvre ne retire à personne ses droits.
+      */
+      case 'role': {
+        const ROLES = ['user', 'therapeute'];
+        if (!corps.id || !ROLES.includes(corps.role)) {
+          return json(400, { erreur: 'role-invalide' });
+        }
+        const profil = await db.un('profiles', `select=id,email,role&id=eq.${corps.id}`);
+        if (!profil) return json(404, { erreur: 'compte-inconnu' });
+        if (profil.role === 'admin') return json(409, { erreur: 'compte-admin' });
+
+        await db.majSur('profiles', `id=eq.${profil.id}`, { role: corps.role });
+        await journaliser('role-change', {
+          userId: profil.id,
+          ip: ipDe(req),
+          detail: `${profil.role} -> ${corps.role}`,
+        });
+        return ok({ id: profil.id, role: corps.role });
+      }
+
       /* Écoute de contrôle : même adresse signée que pour une cliente, sans condition. */
       case 'ecouter': {
         const etape = await db.un('podcasts', `select=id,title,fichier&id=eq.${corps.id}`);

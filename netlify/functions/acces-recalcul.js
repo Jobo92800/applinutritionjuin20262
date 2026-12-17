@@ -142,6 +142,7 @@ export default async (req) => {
 
       if (!v2.fin) {
         const carte = {
+          id: profil.id,
           email: profil.email,
           nom: profil.name || null,
           inscriteLe: profil.created_at || null,

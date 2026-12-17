@@ -41,7 +41,25 @@
 */
 
 /** D'où vient le droit d'accès, quand il y en a un. */
-export type SourceDacces = 'admin' | 'cure' | 'abonnement';
+export type SourceDacces = 'admin' | 'therapeute' | 'cure' | 'abonnement';
+
+/*
+  Les rôles qui ne se verrouillent jamais.
+
+  `admin` : on ne s'enferme pas dehors de sa propre application.
+
+  `therapeute` : les comptes des thérapeutes des centres. Elles utilisent
+  l'application pour la connaître et pouvoir en parler aux clientes ; elles
+  n'ont pas de cure, par définition, et n'en auront jamais. Sans ce statut,
+  le jour où le verrou s'ouvre, ce sont exactement les personnes qui doivent
+  connaître l'application qui s'en trouvent exclues.
+
+  Un rôle, et non une date d'accès très lointaine : une date dit « jusqu'à
+  telle date, parce qu'elle a payé ou qu'elle est en cure ». Une thérapeute
+  n'est ni l'une ni l'autre. Et une date aberrante finirait par être
+  « nettoyée » un jour, toutes d'un coup.
+*/
+const ROLES_SANS_VERROU = ['admin', 'therapeute'];
 
 /**
  * Ce qu'il faut savoir d'un profil pour trancher. Les noms sont ceux des
@@ -144,7 +162,7 @@ export function accesOuvert(
   droits: DroitsDacces | null | undefined,
   maintenant: Date = new Date(),
 ): boolean {
-  if (droits?.role === 'admin') return true;
+  if (droits?.role && ROLES_SANS_VERROU.includes(droits.role)) return true;
   const fin = finDAcces(droits);
   return fin !== null && fin.getTime() > maintenant.getTime();
 }
@@ -162,6 +180,7 @@ export function sourceDeLAcces(
   maintenant: Date = new Date(),
 ): SourceDacces | null {
   if (droits?.role === 'admin') return 'admin';
+  if (droits?.role === 'therapeute') return 'therapeute';
   const t = maintenant.getTime();
   const abonnement = finDeLAbonnementAvecGrace(droits);
   if (abonnement && abonnement.getTime() > t) return 'abonnement';

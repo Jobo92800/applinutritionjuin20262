@@ -34,6 +34,7 @@
 import React from 'react';
 import { RefreshCw, Loader2, AlertTriangle, Check } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { adminParcoursApi } from '../lib/parcoursApi';
 
 interface Compte {
   prolongees: number; inchangees: number; raccourcies: number;
@@ -43,7 +44,7 @@ interface Exemple {
   email: string; enBase: string | null; calculee: string;
   cures: number; mois: number | null;
 }
-interface Carte { email: string; nom: string | null; inscriteLe: string | null; }
+interface Carte { id: string; email: string; nom: string | null; inscriteLe: string | null; }
 
 /*
   UN INDICE, PAS UN VERDICT. Ces motifs repèrent les comptes qui RESSEMBLENT
@@ -71,11 +72,39 @@ const LIBELLES: Array<[keyof Compte, string, string]> = [
   ['v2Muette', 'La V2 n\'a pas répondu', 'à relancer — rien n\'a été décidé pour celles-ci'],
 ];
 
-/* Une liste de comptes à trier, avec l'indice « peut-être un essai ». */
+/*
+  Une liste de comptes à trier, avec l'indice « peut-être un essai » et le
+  bouton qui range un compte du bon côté.
+
+  LE TRI SE FAIT LÀ OÙ ON REGARDE. Sortir la liste d'un côté et le réglage
+  du rôle de l'autre obligerait à retrouver chaque adresse dans un second
+  écran — cinquante fois. Le bouton est donc sur la ligne.
+
+  LE RETOUR EN ARRIÈRE EST SUR LA LIGNE AUSSI, pour la même raison : une
+  erreur de clic se répare là où elle a été faite, sans avoir à ouvrir la
+  base.
+*/
 function ListeDeComptes({
   titre, aide, cartes,
 }: { titre: string; aide: string; cartes: Carte[] }) {
   const essais = cartes.filter(peutEtreUnTest).length;
+  /* Ce que cet écran a changé depuis le balayage, pour l'afficher aussitôt. */
+  const [roles, setRoles] = React.useState<Record<string, 'user' | 'therapeute'>>({});
+  const [enRoute, setEnRoute] = React.useState<string | null>(null);
+  const [souci, setSouci] = React.useState<string | null>(null);
+
+  const changer = async (c: Carte, role: 'user' | 'therapeute') => {
+    setEnRoute(c.id);
+    setSouci(null);
+    try {
+      await adminParcoursApi.role(c.id, role);
+      setRoles((r) => ({ ...r, [c.id]: role }));
+    } catch (e) {
+      setSouci(e instanceof Error ? e.message : 'Changement impossible.');
+    } finally {
+      setEnRoute(null);
+    }
+  };
   return (
     <div className="mt-4">
       <p className="surtitre mb-2">{titre} — {cartes.length}</p>
@@ -97,23 +126,59 @@ function ListeDeComptes({
             </tr>
           </thead>
           <tbody>
-            {cartes.map((c) => (
-              <tr key={c.email} className="border-t border-mab-filet">
-                <td className="p-2">{c.email}</td>
-                <td className="p-2">{c.nom || '—'}</td>
-                <td className="p-2 tabular-nums">{enJour(c.inscriteLe)}</td>
-                <td className="p-2">
-                  {peutEtreUnTest(c) && (
-                    <span className="rounded-full bg-mab-wash-2 px-2 py-0.5 text-mab-aqua-texte">
-                      essai ?
-                    </span>
-                  )}
-                </td>
-              </tr>
-            ))}
+            {cartes.map((c) => {
+              const estTherapeute = roles[c.id] === 'therapeute';
+              return (
+                <tr key={c.email} className="border-t border-mab-filet">
+                  <td className="p-2">{c.email}</td>
+                  <td className="p-2">{c.nom || '—'}</td>
+                  <td className="p-2 tabular-nums">{enJour(c.inscriteLe)}</td>
+                  <td className="p-2">
+                    <div className="flex items-center justify-end gap-2">
+                      {peutEtreUnTest(c) && !estTherapeute && (
+                        <span className="rounded-full bg-mab-wash-2 px-2 py-0.5 text-mab-aqua-texte">
+                          essai ?
+                        </span>
+                      )}
+                      {estTherapeute ? (
+                        <>
+                          <span className="rounded-full bg-mab-wash-2 px-2 py-0.5 font-semibold text-mab-aqua-texte">
+                            thérapeute
+                          </span>
+                          <button
+                            type="button"
+                            disabled={enRoute === c.id}
+                            onClick={() => void changer(c, 'user')}
+                            className="text-mab-gris underline-offset-2 hover:underline disabled:opacity-50"
+                          >
+                            annuler
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={enRoute === c.id}
+                          onClick={() => void changer(c, 'therapeute')}
+                          className="whitespace-nowrap rounded-full border border-mab-filet-aqua px-3 py-1 font-medium text-mab-aqua-texte hover:bg-mab-wash disabled:opacity-50"
+                        >
+                          {enRoute === c.id ? '…' : 'C\'est une thérapeute'}
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
+      {souci && (
+        <p className="mt-2 text-xs text-mab-rose-texte">{souci}</p>
+      )}
+      <p className="mt-2 text-xs text-ardoise-700">
+        Une thérapeute n'est jamais verrouillée, et ne gagne aucun pouvoir
+        d'administration : elle voit l'application exactement comme une cliente.
+      </p>
     </div>
   );
 }

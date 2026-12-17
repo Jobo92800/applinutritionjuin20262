@@ -131,6 +131,13 @@ export const adminParcoursApi = {
   validerEtape: (id: string) => appeler<{ numero: number }>('admin-parcours', { action: 'valider-etape', id }),
   renvoyerInvitation: (id: string) => appeler<object>('admin-parcours', { action: 'renvoyer-invitation', id }),
   urlEnvoi: (chemin: string) => appeler<{ url: string; chemin: string }>('admin-parcours', { action: 'url-envoi', chemin }),
+  /*
+    Marquer un compte comme thérapeute, ou le rendre à son état de cliente.
+    Deux valeurs seulement : `admin` ne passe pas par ici, et le serveur
+    refuse de toucher à un compte qui l'est déjà.
+  */
+  role: (id: string, role: 'user' | 'therapeute') =>
+    appeler<{ id: string; role: string }>('admin-parcours', { action: 'role', id, role }),
   ficheMaj: (id: string, cure: Cure, fichier: string | null) =>
     appeler<{ fiches: Record<string, string> }>('admin-parcours', { action: 'fiche-maj', id, cure, fichier }),
   etapesAdmin: () =>

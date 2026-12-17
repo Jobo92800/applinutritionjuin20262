@@ -775,6 +775,54 @@ p('une cliente sans rien dans la V2 : aucune date',
 }
 
 /* ------------------------------------------------------------------ */
+/* 16. Le rôle « thérapeute » : jamais verrouillée, jamais admin       */
+/* ------------------------------------------------------------------ */
+{
+  const therapeute = {
+    acces_cure_jusqu_au: null, acces_abonnement_jusqu_au: null, role: 'therapeute',
+  };
+
+  p('une thérapeute a toujours l\'accès, sans aucune date',
+    accesOuvert(therapeute, MAINTENANT) === true);
+  p('et n\'est jamais verrouillée, interrupteur ouvert ou non',
+    verrouiller(true, therapeute, MAINTENANT) === false);
+  p('on sait dire d\'où vient son accès',
+    sourceDeLAcces(therapeute, MAINTENANT) === 'therapeute');
+  p('elle n\'est pas prévenue d\'une fin qui n\'existe pas',
+    preavis(therapeute, MAINTENANT) === null);
+
+  /* Une cure périmée sur un compte thérapeute ne referme rien non plus. */
+  p('même avec une vieille cure derrière elle',
+    accesOuvert({ ...therapeute, acces_cure_jusqu_au: ilYA(200) }, MAINTENANT) === true);
+
+  /*
+    ET SURTOUT : CE RÔLE NE DONNE AUCUN POUVOIR. Tous les écrans
+    d'administration demandent `admin`. Le jour où quelqu'un écrirait
+    `role !== 'user'` quelque part pour « simplifier », une thérapeute
+    entrerait dans l'administration.
+  */
+  const serveur = readFileSync(
+    new URL('../../netlify/functions/admin-parcours.js', import.meta.url), 'utf8');
+  p('l\'administration continue d\'exiger le rôle admin, et lui seul',
+    serveur.includes("profil?.role === 'admin'"));
+  p('le changement de rôle n\'accepte que user et therapeute',
+    serveur.includes("const ROLES = ['user', 'therapeute'];"));
+  p('et refuse de toucher à un compte admin',
+    serveur.includes("if (profil.role === 'admin') return json(409"));
+
+  /*
+    Un effet de bord voulu : le recalcul en masse ne lit que `role=eq.user`.
+    Une fois marquée, une thérapeute disparaît donc des balayages suivants —
+    elle n'a rien à y faire, et la liste des « sans fiche » se vide au fur et
+    à mesure du tri.
+  */
+  const recalcul = readFileSync(
+    new URL('../../netlify/functions/acces-recalcul.js', import.meta.url), 'utf8');
+  p('le recalcul ne balaie que les clientes',
+    recalcul.includes('role=eq.user'));
+}
+
+/* ------------------------------------------------------------------ */
 
 let echecs = 0;
 for (const [nom, ok, detail] of T) {
