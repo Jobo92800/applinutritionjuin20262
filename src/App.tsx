@@ -16,6 +16,7 @@ import ShoppingList from './components/ShoppingList';
 import ProgressTracking from './components/ProgressTracking';
 import AdminPanel from './components/AdminPanel';
 import AccountProfile from './components/AccountProfile';
+import ConditionsAbonnement from './components/ConditionsAbonnement';
 import FoodAnalysis from './components/FoodAnalysis';
 import { releverLAcces, type EtatDacces } from './lib/accesApi';
 import { verrouiller } from './lib/acces';
@@ -30,7 +31,7 @@ function AppContent() {
   /* `food-analysis` n'y est que si la fonctionnalité est ouverte : sinon
      l'adresse `?page=food-analysis` retombe sur l'accueil. */
   const PAGES = ['dashboard', 'recipes', 'podcasts', 'profil', 'calendar', 'shopping', 'progress',
-    ...(ANALYSE_PHOTO ? ['food-analysis'] : []), 'account', 'aide', 'admin'];
+    ...(ANALYSE_PHOTO ? ['food-analysis'] : []), 'account', 'aide', 'admin', 'cgv'];
   const pageDemandee = new URLSearchParams(window.location.search).get('page');
   const [currentPage, setCurrentPage] = useState(pageDemandee && PAGES.includes(pageDemandee) ? pageDemandee : 'dashboard');
   const [showPasswordReset, setShowPasswordReset] = useState(false);
@@ -172,6 +173,13 @@ function AppContent() {
         return <ProgressTracking />;
       case 'food-analysis':
         return ANALYSE_PHOTO ? <FoodAnalysis /> : <Dashboard onPageChange={setCurrentPage} acces={acces} />;
+      /*
+        Les conditions de l'abonnement. Atteignables en permanence, y compris
+        sans être abonnée : la loi veut qu'on puisse les lire AVANT de payer,
+        et les retrouver après.
+      */
+      case 'cgv':
+        return <ConditionsAbonnement />;
       case 'account':
         return <AccountProfile />;
       case 'admin':

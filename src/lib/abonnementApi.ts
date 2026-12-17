@@ -30,14 +30,14 @@ export interface Refus {
 */
 export type Depart = { url: string } | { refus: Refus } | null;
 
-async function demander(route: string): Promise<Depart> {
+async function demander(route: string, charge: object = {}): Promise<Depart> {
   try {
     const acces = await jeton();
     if (!acces) return null;
     const reponse = await fetch(route, {
       method: 'POST',
       headers: { Authorization: `Bearer ${acces}`, 'Content-Type': 'application/json' },
-      body: '{}',
+      body: JSON.stringify(charge),
     });
     const corps = await reponse.json().catch(() => null);
     if (reponse.ok && corps?.url) return { url: corps.url as string };
@@ -48,8 +48,16 @@ async function demander(route: string): Promise<Depart> {
   }
 }
 
-/** Ouvre une page de paiement Stripe. */
-export const ouvrirLePaiement = () => demander('/api/abonnement-creer');
+/*
+  Ouvre une page de paiement Stripe.
+
+  `renonciation` porte la demande expresse d'exécution immédiate et la
+  reconnaissance de la perte du droit de rétractation (L221-28). Le serveur
+  refuse le paiement sans elle — ce n'est pas l'écran qui décide, parce qu'un
+  écran se contourne et qu'il s'agit du consentement d'une cliente.
+*/
+export const ouvrirLePaiement = () =>
+  demander('/api/abonnement-creer', { renonciation: true });
 
 /** Ouvre le portail Stripe : factures, carte, résiliation. */
 export const ouvrirLePortail = () => demander('/api/abonnement-portail');

@@ -83,6 +83,28 @@ export default async (req) => {
     return Number.isNaN(d.getTime()) ? null : d;
   };
 
+  /*
+    LA DEMANDE EXPRESSE D'EXÉCUTION IMMÉDIATE, VÉRIFIÉE ICI AUSSI.
+
+    L'écran présente une case à cocher ; cette vérification-là ne fait pas
+    double emploi avec elle. Un écran se contourne — un appel direct à cette
+    route, une version plus ancienne de l'application gardée en mémoire par
+    le téléphone — et ce qui est en jeu est le consentement d'une cliente à
+    perdre quatorze jours de rétractation (article L221-28 du code de la
+    consommation). Ce consentement se refuse côté serveur ou il ne vaut rien.
+
+    Il est aussi JOURNALISÉ : le jour où une cliente conteste, la preuve
+    n'est pas « l'écran affichait une case », c'est une ligne horodatée.
+  */
+  let corps = {};
+  try { corps = await req.json(); } catch { corps = {}; }
+  if (corps?.renonciation !== true) {
+    return json(400, {
+      erreur: 'renonciation-absente',
+      message: 'Cochez la case d\'accès immédiat avant de payer.',
+    });
+  }
+
   const finAbonnement = enDate(profil.acces_abonnement_jusqu_au);
   if (finAbonnement && finAbonnement.getTime() > maintenant) {
     return json(409, {
@@ -154,6 +176,18 @@ export default async (req) => {
       userId: profil.id,
       ip: ipDe(req),
       detail: `${session.id}${enModeEssai() ? ' (essai)' : ''}`,
+    });
+
+    /*
+      Une ligne distincte, et pas un mot ajouté à la précédente : c'est la
+      preuve du consentement, et elle doit se retrouver en cherchant une
+      seule action dans le journal, sans dépendre d'un paiement qui a pu ne
+      jamais aboutir.
+    */
+    await journaliser('renonciation-retractation', {
+      userId: profil.id,
+      ip: ipDe(req),
+      detail: `accès immédiat demandé, rétractation perdue (${session.id})`,
     });
 
     return json(200, { url: session.url });

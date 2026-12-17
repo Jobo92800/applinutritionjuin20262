@@ -38,8 +38,8 @@ import { CreditCard, Check, Loader2, ExternalLink } from 'lucide-react';
 import { releverLAcces, type EtatDacces } from '../lib/accesApi';
 import { ouvrirLePaiement, ouvrirLePortail } from '../lib/abonnementApi';
 
-/** Le prix affiché. Doit correspondre au tarif `price_…` réglé dans Stripe. */
-const PRIX_AFFICHE = '4,99 €';
+/* Le prix vient du même endroit que les mentions légales : une seule vérité. */
+import { PRIX_TTC as PRIX_AFFICHE, TVA } from '../lib/societe';
 
 const enDate = (v: string | Date | null | undefined): Date | null => {
   if (!v) return null;
@@ -55,6 +55,20 @@ export default function MonAbonnement() {
   const [chargement, setChargement] = React.useState(true);
   const [enRoute, setEnRoute] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
+  /*
+    LA CASE N'EST PAS UNE FORMALITÉ, C'EST CE QUI REND LE PAIEMENT LÉGAL.
+
+    L'application s'ouvre immédiatement après le paiement. Pour qu'un service
+    numérique commence avant les quatorze jours de rétractation, la cliente
+    doit le DEMANDER expressément et RECONNAÎTRE qu'elle perd ce droit
+    (article L221-28 du code de la consommation). Une phrase noyée dans un
+    paragraphe ne vaut pas demande expresse : il faut un geste, et c'est
+    celui-ci.
+
+    Elle n'est jamais cochée d'avance — une case pré-cochée ne serait pas un
+    consentement, et le serveur refuse de toute façon un paiement sans elle.
+  */
+  const [renonce, setRenonce] = React.useState(false);
 
   /* Le retour de Stripe, lu une fois au montage. */
   const retour = React.useMemo(
@@ -232,9 +246,38 @@ export default function MonAbonnement() {
               </li>
             ))}
           </ul>
+          {/* Ce que la loi veut qu'elle sache AVANT de payer, pas après. */}
+          <p className="mt-4 text-xs leading-relaxed text-gray-600">
+            Abonnement mensuel, TVA {TVA} comprise, qui se renouvelle chaque
+            mois tant que vous ne l'arrêtez pas. Sans engagement, résiliable en
+            quelques clics depuis cette page.{' '}
+            <button
+              type="button"
+              onClick={() => { window.location.search = '?page=cgv'; }}
+              className="font-medium text-mab-aqua-texte underline underline-offset-2"
+            >
+              Lire les conditions
+            </button>
+          </p>
+
+          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border border-mab-filet bg-mab-wash p-3">
+            <input
+              type="checkbox"
+              checked={renonce}
+              onChange={(e) => setRenonce(e.target.checked)}
+              className="mt-0.5 h-5 w-5 shrink-0 accent-mab-rose"
+            />
+            <span className="text-xs leading-relaxed text-ardoise-700">
+              Je demande que mon accès à l'application s'ouvre{' '}
+              <b className="font-semibold text-ardoise-900">immédiatement</b>, et je
+              reconnais qu'en conséquence je perds mon droit de rétractation de
+              quatorze jours. Je peux résilier à tout moment, sans frais.
+            </span>
+          </label>
+
           <button
             type="button"
-            disabled={enRoute}
+            disabled={enRoute || !renonce}
             onClick={() => void partir(ouvrirLePaiement)}
             className="mt-5 inline-flex items-center rounded-full bg-mab-rose px-6 py-2.5 font-medium text-white transition-colors hover:bg-mab-rose-texte disabled:opacity-60"
           >

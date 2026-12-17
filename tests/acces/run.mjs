@@ -823,6 +823,68 @@ p('une cliente sans rien dans la V2 : aucune date',
 }
 
 /* ------------------------------------------------------------------ */
+/* 17. On ne vend pas sans les mentions, ni sans consentement          */
+/* ------------------------------------------------------------------ */
+{
+  const { mentionsManquantes, PRIX_TTC } = await import('../../src/lib/societe.ts');
+  const { ABONNEMENT } = await import('../../src/lib/fonctionnalites.ts');
+
+  /*
+    LE CONTRÔLE QUI TIENT TOUT LE RESTE. Tant que l'identité du vendeur
+    n'est pas renseignée, l'abonnement ne doit pas s'ouvrir : vendre sans
+    dire qui encaisse, sous quel numéro et à quelle adresse réclamer rend le
+    contrat attaquable et laisse une cliente sans personne à qui écrire.
+
+    Ce contrôle tombera le jour où quelqu'un ouvrira `ABONNEMENT` en ayant
+    oublié `src/lib/societe.ts`. C'est exactement son travail.
+  */
+  const manque = mentionsManquantes();
+  p('l\'abonnement reste fermé tant que les mentions légales manquent',
+    !ABONNEMENT || manque.length === 0,
+    manque.length ? `manquent : ${manque.join(', ')}` : '');
+
+  /* Le prix écrit à la cliente vient d'un seul endroit. */
+  const carte = readFileSync(
+    new URL('../../src/components/MonAbonnement.tsx', import.meta.url), 'utf8');
+  p('le prix affiché n\'est pas recopié dans l\'écran',
+    carte.includes("from '../lib/societe'") && !/const PRIX_AFFICHE = '/.test(carte));
+  p('et il vaut bien ce qu\'annonce la page des conditions', PRIX_TTC === '4,99 €');
+
+  /*
+    LA CASE N'EST JAMAIS COCHÉE D'AVANCE. Une case pré-cochée n'est pas un
+    consentement — ni en droit, ni en fait : personne ne décoche.
+  */
+  p('la case d\'accès immédiat part décochée',
+    carte.includes('React.useState(false)') && carte.includes('checked={renonce}'));
+  p('et le bouton de paiement reste fermé sans elle',
+    carte.includes('disabled={enRoute || !renonce}'));
+
+  /*
+    ET LE SERVEUR REFUSE SANS ELLE. Un écran se contourne : un appel direct
+    à la route, une version plus ancienne gardée en mémoire par le
+    téléphone. Le consentement se vérifie côté serveur ou il ne vaut rien.
+  */
+  const creer = readFileSync(
+    new URL('../../netlify/functions/abonnement-creer.js', import.meta.url), 'utf8');
+  p('le serveur refuse un paiement sans demande expresse',
+    creer.includes("corps?.renonciation !== true")
+    && creer.includes("'renonciation-absente'"));
+  p('et garde une trace horodatée du consentement',
+    creer.includes("journaliser('renonciation-retractation'"));
+
+  /* Les conditions sont lisibles AVANT de payer, et retrouvables après. */
+  const app = readFileSync(new URL('../../src/App.tsx', import.meta.url), 'utf8');
+  p('la page des conditions est atteignable en permanence',
+    app.includes("'cgv'") && app.includes('<ConditionsAbonnement />'));
+  p('et la proposition y renvoie avant le paiement',
+    carte.includes("?page=cgv"));
+
+  /* La résiliation en trois clics (L215-1-1) reste en toutes lettres. */
+  p('la résiliation reste directe et nommée',
+    carte.includes('Gérer ou résilier mon abonnement'));
+}
+
+/* ------------------------------------------------------------------ */
 
 let echecs = 0;
 for (const [nom, ok, detail] of T) {
