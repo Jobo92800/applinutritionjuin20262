@@ -132,6 +132,16 @@ export const adminParcoursApi = {
   renvoyerInvitation: (id: string) => appeler<object>('admin-parcours', { action: 'renvoyer-invitation', id }),
   urlEnvoi: (chemin: string) => appeler<{ url: string; chemin: string }>('admin-parcours', { action: 'url-envoi', chemin }),
   /*
+    Chercher un compte de l'application par adresse ou par nom. Le terme
+    vient de l'administratrice : le code ne devine jamais qui est un essai.
+  */
+  chercherComptes: (terme: string) =>
+    appeler<{ comptes: Array<{
+      id: string; email: string; nom: string | null;
+      inscriteLe: string | null; role: string;
+    }> }>('admin-parcours', { action: 'chercher', terme }),
+
+  /*
     Marquer un compte comme thérapeute, ou le rendre à son état de cliente.
     Deux valeurs seulement : `admin` ne passe pas par ici, et le serveur
     refuse de toucher à un compte qui l'est déjà.

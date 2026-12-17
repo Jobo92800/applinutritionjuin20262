@@ -489,6 +489,53 @@ export default async (req) => {
         base. Et on REFUSE de toucher à un compte déjà `admin`, pour qu'une
         fausse manœuvre ne retire à personne ses droits.
       */
+      /*
+        Chercher un compte de l'application nutrition par adresse ou par nom.
+
+        POURQUOI CET ÉCRAN EXISTE. Le recalcul en masse ne montre que les
+        comptes sans cure : ceux qu'il n'a pas su rattacher à une fiche de
+        la V2. Or une thérapeute qui s'est créé une VRAIE fiche avec un
+        contrat validé, pour essayer le parcours de bout en bout, a reçu une
+        date de cure — elle est donc invisible dans ces listes, et le jour
+        où cette date expirera elle se retrouvera dehors sans prévenir.
+
+        Jonathan, 17 décembre 2026 : « souvent y a mabeautyplus dans leur
+        mail ou un test à côté de leur prénom ». C'est ce qu'on cherche.
+
+        LE SERVEUR NE DÉCIDE RIEN : il rend ce qu'on lui demande, l'humain
+        juge. Le terme vient de l'administratrice, jamais d'une règle
+        écrite dans le code — une règle finirait par ranger une vraie
+        cliente du mauvais côté.
+      */
+      case 'chercher': {
+        /*
+          Les caractères que PostgREST lit comme de la grammaire : sans ce
+          nettoyage, une virgule couperait le filtre en deux conditions et
+          une parenthèse le casserait.
+        */
+        const terme = String(corps.terme || '').trim().replace(/[%_*,()]/g, '');
+        if (terme.length < 2) return json(400, { erreur: 'terme-trop-court' });
+
+        const motif = encodeURIComponent(`*${terme}*`);
+        const comptes = await db.lire(
+          'profiles',
+          `select=id,email,name,created_at,role`
+          + `&or=(email.ilike.${motif},name.ilike.${motif})`
+          + `&role=in.(user,therapeute)`   /* jamais un compte admin */
+          + `&order=created_at.desc&limit=50`,
+        );
+
+        return ok({
+          comptes: (comptes || []).map((c) => ({
+            id: c.id,
+            email: c.email,
+            nom: c.name || null,
+            inscriteLe: c.created_at || null,
+            role: c.role,
+          })),
+        });
+      }
+
       case 'role': {
         const ROLES = ['user', 'therapeute'];
         if (!corps.id || !ROLES.includes(corps.role)) {

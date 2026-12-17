@@ -44,7 +44,11 @@ interface Exemple {
   email: string; enBase: string | null; calculee: string;
   cures: number; mois: number | null;
 }
-interface Carte { id: string; email: string; nom: string | null; inscriteLe: string | null; }
+interface Carte {
+  id: string; email: string; nom: string | null; inscriteLe: string | null;
+  /* Présent sur les résultats de recherche : le rôle déjà posé en base. */
+  role?: string;
+}
 
 /*
   UN INDICE, PAS UN VERDICT. Ces motifs repèrent les comptes qui RESSEMBLENT
@@ -71,6 +75,99 @@ const LIBELLES: Array<[keyof Compte, string, string]> = [
   ['sansFiche', 'Aucune fiche dans la V2', 'cet email n\'est rattaché à aucune cliente'],
   ['v2Muette', 'La V2 n\'a pas répondu', 'à relancer — rien n\'a été décidé pour celles-ci'],
 ];
+
+/*
+  Chercher un compte, pour marquer une thérapeute que les listes ne montrent
+  pas.
+
+  LE TROU QUE CE BLOC BOUCHE. Le recalcul ne liste que les comptes sans
+  cure. Une thérapeute qui s'est créé une vraie fiche avec un contrat
+  validé, pour essayer le parcours de bout en bout, a reçu une date de cure :
+  elle est donc invisible dans les deux listes, et le jour où cette date
+  expirera elle se retrouvera dehors sans que personne l'ait vue venir.
+
+  LES DEUX RACCOURCIS VIENNENT DE JONATHAN, le 17 décembre 2026 : « souvent
+  y a mabeautyplus dans leur mail ou un test à côté de leur prénom ». Ce
+  sont des raccourcis de frappe, pas des règles : le serveur ne cherche que
+  ce qu'on lui tape, et c'est un humain qui regarde la liste et décide.
+*/
+function ChercherUnCompte() {
+  const [terme, setTerme] = React.useState('');
+  const [cartes, setCartes] = React.useState<Carte[] | null>(null);
+  const [enRoute, setEnRoute] = React.useState(false);
+  const [souci, setSouci] = React.useState<string | null>(null);
+
+  const chercher = async (mot: string) => {
+    const propre = mot.trim();
+    if (propre.length < 2) return;
+    setEnRoute(true);
+    setSouci(null);
+    try {
+      const r = await adminParcoursApi.chercherComptes(propre);
+      setCartes(r.comptes);
+    } catch (e) {
+      setSouci(e instanceof Error ? e.message : 'Recherche impossible.');
+      setCartes(null);
+    } finally {
+      setEnRoute(false);
+    }
+  };
+
+  return (
+    <div className="mb-6 rounded-2xl border border-mab-filet bg-mab-wash p-4">
+      <p className="surtitre mb-2">Chercher un compte</p>
+      <p className="mb-3 text-xs leading-relaxed text-ardoise-700">
+        Pour marquer une thérapeute qui a une vraie fiche avec une cure
+        signée : elle n'apparaît dans aucune des listes ci-dessous.
+      </p>
+      <form
+        onSubmit={(e) => { e.preventDefault(); void chercher(terme); }}
+        className="flex flex-wrap items-center gap-2"
+      >
+        <input
+          type="search"
+          value={terme}
+          onChange={(e) => setTerme(e.target.value)}
+          placeholder="Adresse e-mail ou prénom"
+          className="min-w-56 flex-1 rounded-full border border-mab-filet bg-white px-4 py-2 text-sm"
+        />
+        <button
+          type="submit"
+          disabled={enRoute || terme.trim().length < 2}
+          className="rounded-full border border-mab-filet-aqua px-4 py-2 text-sm font-medium text-mab-aqua-texte hover:bg-white disabled:opacity-50"
+        >
+          {enRoute ? 'Recherche…' : 'Chercher'}
+        </button>
+        {['mabeautyplus', 'test'].map((mot) => (
+          <button
+            key={mot}
+            type="button"
+            disabled={enRoute}
+            onClick={() => { setTerme(mot); void chercher(mot); }}
+            className="rounded-full bg-mab-wash-2 px-3 py-1 text-xs text-mab-aqua-texte hover:bg-white disabled:opacity-50"
+          >
+            {mot}
+          </button>
+        ))}
+      </form>
+
+      {souci && <p className="mt-2 text-xs text-mab-rose-texte">{souci}</p>}
+
+      {cartes && cartes.length === 0 && (
+        <p className="mt-3 text-sm text-ardoise-700">Aucun compte ne correspond.</p>
+      )}
+      {cartes && cartes.length > 0 && (
+        <div className="mt-3">
+          <ListeDeComptes
+            titre={`${cartes.length} compte${cartes.length > 1 ? 's' : ''} trouvé${cartes.length > 1 ? 's' : ''}`}
+            aide="Les comptes d'administration ne sont jamais montrés ici. Au-delà de cinquante résultats, affinez le terme."
+            cartes={cartes}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
 
 /*
   Une liste de comptes à trier, avec l'indice « peut-être un essai » et le
@@ -127,7 +224,14 @@ function ListeDeComptes({
           </thead>
           <tbody>
             {cartes.map((c) => {
-              const estTherapeute = roles[c.id] === 'therapeute';
+              /*
+                Ce que cet écran vient de changer l'emporte sur ce que la
+                base disait au moment du chargement — sinon un clic
+                paraîtrait sans effet jusqu'à la prochaine recherche.
+              */
+              const estTherapeute = roles[c.id]
+                ? roles[c.id] === 'therapeute'
+                : c.role === 'therapeute';
               return (
                 <tr key={c.email} className="border-t border-mab-filet">
                   <td className="p-2">{c.email}</td>
@@ -299,6 +403,8 @@ export default function RecalculDesAcces() {
           « Écrire les dates » s'activera après une simulation complète.
         </p>
       )}
+
+      <ChercherUnCompte />
 
       {enCours !== false && (
         <p className="mb-4 text-sm text-ardoise-700">

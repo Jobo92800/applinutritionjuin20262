@@ -48,9 +48,17 @@ const PAGES = [
 ];
 
 let tour = 0;
-window.fetch = (async (url: string) => {
+window.fetch = (async (url: string, options?: unknown) => {
   if (String(url).includes('/api/admin-parcours')) {
     await new Promise((r) => setTimeout(r, 300));
+    const corps = JSON.parse(String((options as RequestInit)?.body || '{}'));
+    if (corps.action === 'chercher') {
+      return new Response(JSON.stringify({ comptes: [
+        { id: 's1', email: 'flora@mabeautyplus.fr', nom: 'Flora F.', inscriteLe: '2026-03-02', role: 'user' },
+        { id: 's2', email: 'nicolas@mabeautyplus.fr', nom: 'Nicolas M.', inscriteLe: '2026-02-11', role: 'therapeute' },
+        { id: 's3', email: 'sandra.p@gmail.com', nom: 'Sandra test', inscriteLe: '2026-09-19', role: 'user' },
+      ] }), { status: 200 });
+    }
     return new Response(JSON.stringify({ ok: true, role: 'therapeute' }), { status: 200 });
   }
   if (String(url).includes('/api/acces-recalcul')) {

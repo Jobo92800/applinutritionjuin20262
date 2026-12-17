@@ -811,6 +811,27 @@ p('une cliente sans rien dans la V2 : aucune date',
     serveur.includes("if (profil.role === 'admin') return json(409"));
 
   /*
+    LA RECHERCHE NE JUGE PAS, ELLE RAPPORTE. Le terme vient de
+    l'administratrice ; si le code portait sa propre liste de mots, il
+    finirait par ranger une vraie cliente du mauvais côté.
+  */
+  p('la recherche ne cherche que le terme qu\'on lui tape',
+    serveur.includes('corps.terme')
+    && !/terme\s*=\s*['"](test|mabeautyplus|essai)/.test(serveur));
+  p('et nettoie ce qui casserait le filtre',
+    serveur.includes("replace(/[%_*,()]/g, '')"));
+  p('un terme trop court est refusé',
+    serveur.includes("terme.length < 2") && serveur.includes("'terme-trop-court'"));
+  p('la recherche ne montre jamais un compte d\'administration',
+    serveur.includes('role=in.(user,therapeute)'));
+
+  /* Les deux raccourcis sont dans l'écran, pas dans le serveur. */
+  const ecranR = readFileSync(
+    new URL('../../src/components/RecalculDesAcces.tsx', import.meta.url), 'utf8');
+  p('les raccourcis de frappe vivent dans l\'écran',
+    ecranR.includes("['mabeautyplus', 'test']"));
+
+  /*
     Un effet de bord voulu : le recalcul en masse ne lit que `role=eq.user`.
     Une fois marquée, une thérapeute disparaît donc des balayages suivants —
     elle n'a rien à y faire, et la liste des « sans fiche » se vide au fur et
