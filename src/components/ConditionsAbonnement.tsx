@@ -87,6 +87,7 @@ export default function ConditionsAbonnement() {
           <Ligne titre="Société" valeur={`${SOCIETE.denomination} ${SOCIETE.formeJuridique}`.trim()} />
           <Ligne titre="Capital" valeur={SOCIETE.capital} />
           <Ligne titre="SIRET" valeur={SOCIETE.siret} />
+          <Ligne titre="Immatriculation" valeur={SOCIETE.rcs} />
           <Ligne titre="TVA intracommunautaire" valeur={SOCIETE.tvaIntracom} />
           <Ligne titre="Siège" valeur={SOCIETE.adresse} />
           <Ligne titre="Courriel" valeur={SOCIETE.email} />
