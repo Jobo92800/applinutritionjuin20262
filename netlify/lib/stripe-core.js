@@ -54,8 +54,28 @@ export const stripeActif = () => !!STRIPE_KEY;
 */
 let client = null;
 export function stripe() {
-  if (!client) client = new Stripe(STRIPE_KEY, { maxNetworkRetries: 2 });
+  if (!client) {
+    client = new Stripe(STRIPE_KEY, {
+      maxNetworkRetries: 2,
+      /*
+        Le client fondé sur `fetch` plutôt que sur le module http de Node.
+        Même comportement en production, et une conséquence précieuse : tout
+        ce qui sort de cette fonction passe par `fetch`, donc le banc
+        d'essai `tests/abonnement/webhook.mjs` peut faire tourner le vrai
+        webhook sans réseau, en interceptant un seul point.
+
+        Sans cela, éprouver le webhook demandait un vrai compte Stripe, une
+        vraie base, et quelqu'un pour aller relire les tables à la main.
+      */
+      httpClient: Stripe.createFetchHttpClient(),
+    });
+  }
   return client;
+}
+
+/** Pour le banc d'essai : repart d'un client neuf après un changement de clé. */
+export function oublierLeClient() {
+  client = null;
 }
 
 /*

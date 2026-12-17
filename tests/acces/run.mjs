@@ -570,6 +570,18 @@ p('une cliente sans rien dans la V2 : aucune date',
     p('l\'écriture de la date porte sa garde dans la requête',
       source.includes('acces_abonnement_jusqu_au.is.null')
       && source.includes('acces_abonnement_jusqu_au.lt.'));
+
+    /*
+      ET LE SUCCÈS SE CONSTATE EN RELISANT, jamais d'après la réponse de
+      l'écriture. PostgREST applique le filtre AUSSI aux lignes qu'il
+      renvoie : une ligne qu'on vient de porter à la bonne date ne satisfait
+      plus « vide ou plus ancienne », donc la réponse est toujours vide. La
+      première version du 17 décembre 2026 en déduisait « je n'ai rien
+      écrit » après chaque écriture réussie, ce qui rendait son filet aveugle.
+    */
+    p('le succès de l\'écriture se constate en relisant la base',
+      source.includes('select=acces_abonnement_jusqu_au')
+      && !/lignes\s*&&\s*lignes\.length/.test(source));
   }
 
   /*

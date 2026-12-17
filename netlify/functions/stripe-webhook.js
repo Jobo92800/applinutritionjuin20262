@@ -208,92 +208,88 @@ export default async (req) => {
     const apres = nouvelle.toISOString();
     const change = new Date(avant).getTime() !== nouvelle.getTime();
 
-    let ecrit = false;
     if (change) {
       /*
         LA RÈGLE « ON NE RACCOURCIT JAMAIS » EST POSÉE DANS LA REQUÊTE, pas
         seulement calculée au-dessus.
 
-        Pourquoi : Stripe livre ses événements d'une même souscription dans
+        Pourquoi : Stripe livre les événements d'une même souscription dans
         la même seconde, et plusieurs exemplaires de cette fonction tournent
         alors en parallèle. Mesuré le 17 décembre 2026 sur le premier
         paiement d'essai : trois événements, dont deux ont lu un profil
-        encore vide alors que le premier venait d'y écrire la date.
+        encore vide alors qu'un autre venait d'y écrire la date.
 
-        Sans conséquence ce jour-là — les trois avaient lu la même fin de
-        période chez Stripe, et on écrit une date absolue, jamais un
-        « +1 mois ». Mais si un vieil événement rejoué croisait un nouveau,
-        les deux liraient la même valeur et le plus ancien pourrait écrire
-        par-dessus le plus récent. Une cliente perdrait un mois payé.
+        Sans conséquence ce jour-là, et ce n'est pas de la chance : on écrit
+        une date absolue lue chez Stripe, jamais un « +1 mois ». Les trois
+        avaient calculé la même date. Mais si un vieil événement rejoué
+        croisait un nouveau, les deux liraient la même valeur et le plus
+        ancien pourrait écrire par-dessus le plus récent — une cliente
+        perdrait un mois qu'elle a payé.
 
-        Le filtre ci-dessous confie l'arbitrage à PostgreSQL : la ligne n'est
-        modifiée que si elle est vide ou porte une date PLUS ANCIENNE. Deux
-        écritures simultanées ne peuvent plus se doubler, et la plus lointaine
-        gagne toujours.
+        Le filtre confie donc l'arbitrage à PostgreSQL : la ligne n'est
+        modifiée que si elle est vide ou porte une date PLUS ANCIENNE.
       */
       const borne = encodeURIComponent(`"${apres}"`);
-      const lignes = await db.majSur(
+      await db.majSur(
         'profiles',
         `id=eq.${profil.id}`
         + `&or=(acces_abonnement_jusqu_au.is.null,acces_abonnement_jusqu_au.lt.${borne})`,
         { acces_abonnement_jusqu_au: apres },
       );
-      ecrit = Array.isArray(lignes) && lignes.length > 0;
-      if (ecrit) {
-        await journaliser('acces-abonnement', {
-          userId: profil.id,
-          detail: `${avant} -> ${apres} (${evenement.type})`,
-        });
-      } else {
+
+      /*
+        ON RELIT, ET ON NE DÉDUIT RIEN DE LA RÉPONSE DE L'ÉCRITURE.
+
+        Première version de ce code, corrigée le 17 décembre 2026 : elle
+        regardait les lignes renvoyées par le PATCH pour savoir si quelque
+        chose avait été écrit. C'est faux, et toujours faux — PostgREST
+        applique le filtre AUSSI aux lignes qu'il renvoie, et une ligne qui
+        vient d'être portée à la bonne date ne satisfait plus « vide ou plus
+        ancienne ». La réponse est donc systématiquement vide, que l'écriture
+        ait réussi ou non. Le journal annonçait « doublé par un autre
+        événement » après chaque écriture, et le filet se déclenchait sur un
+        signal qui ne voulait rien dire.
+
+        La seule question qui compte n'est d'ailleurs pas « ai-je écrit,
+        moi ? » mais « la date voulue est-elle en base ? ». Qu'elle y ait été
+        portée par nous ou par un événement jumeau arrivé dans la même
+        seconde ne change rien pour la cliente.
+      */
+      const relu = await db.un(
+        'profiles',
+        `select=acces_abonnement_jusqu_au&id=eq.${profil.id}`,
+      );
+      const enBase = relu?.acces_abonnement_jusqu_au
+        ? new Date(relu.acces_abonnement_jusqu_au).getTime()
+        : 0;
+
+      if (enBase < nouvelle.getTime()) {
         /*
-          LE FILET. N'avoir rien écrit a deux causes possibles, et elles ne
-          se ressemblent pas :
-
-            - un autre événement a écrit une date aussi lointaine ou plus :
-              tout va bien, c'est exactement ce que le filtre doit faire ;
-            - le filtre lui-même est mal formé et ne correspond jamais :
-              alors PLUS AUCUN PAIEMENT n'ouvrirait d'accès, en silence.
-
-          On relit donc, et on ne se contente pas de supposer. Si la date
-          en base n'a pas rattrapé celle qu'on voulait écrire, on rend 500 :
-          Stripe réessaiera, et l'échec sera VISIBLE dans son tableau de
-          bord au lieu de se perdre.
+          Le filet. La date voulue n'est pas en base, et personne d'autre ne
+          l'y a mise : filtre mal formé, écriture refusée, ou course perdue.
+          On rend 500 pour que Stripe réessaie et que l'échec soit VISIBLE
+          dans son tableau de bord, au lieu de se perdre en silence.
         */
-        const relu = await db.un(
-          'profiles',
-          `select=acces_abonnement_jusqu_au&id=eq.${profil.id}`,
+        console.error(
+          `Webhook ${evenement.id} : la base porte `
+          + `${relu?.acces_abonnement_jusqu_au || 'rien'} au lieu de ${apres}.`,
         );
-        const enBase = relu?.acces_abonnement_jusqu_au
-          ? new Date(relu.acces_abonnement_jusqu_au).getTime()
-          : 0;
-        if (enBase < nouvelle.getTime()) {
-          console.error(
-            `Webhook ${evenement.id} : la date n'a pas été écrite et la base `
-            + `porte ${relu?.acces_abonnement_jusqu_au || 'rien'} au lieu de ${apres}. `
-            + 'Le filtre de garde est probablement en cause.',
-          );
-          await db.supprimer('stripe_evenements', `id=eq.${evenement.id}`);
-          return json(500, { erreur: 'ecriture-impossible' });
-        }
+        await db.supprimer('stripe_evenements', `id=eq.${evenement.id}`);
+        return json(500, { erreur: 'ecriture-impossible' });
       }
+
+      await journaliser('acces-abonnement', {
+        userId: profil.id,
+        detail: `${avant} -> ${apres} (${evenement.type})`,
+      });
     }
 
-    /*
-      Le journal distingue désormais « j'ai écrit » de « quelqu'un d'autre
-      avait déjà écrit aussi loin ou plus loin ». Sans cette nuance, la
-      course du 17 décembre serait restée invisible.
-    */
-    const detail = ecrit
-      ? `${avant} -> ${apres}`
-      : change
-        ? `doublé par un autre événement (${apres})`
-        : `inchangé (${apres})`;
     await db.majSur('stripe_evenements', `id=eq.${evenement.id}`, {
       profil_id: profil.id,
-      detail,
+      detail: change ? `${avant} -> ${apres}` : `inchangé (${apres})`,
     });
 
-    return json(200, { recu: evenement.id, jusqu_au: apres, ecrit });
+    return json(200, { recu: evenement.id, jusqu_au: apres, change });
   } catch (e) {
     /*
       Quelque chose a cassé après la revendication. On l'efface, sans quoi la
