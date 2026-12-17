@@ -25,7 +25,7 @@ import { readFileSync } from 'node:fs';
 import {
   accesOuvert, sourceDeLAcces, finDAcces, finDeLaCure, finDeLAbonnement,
   finDeLAbonnementAvecGrace, joursAvantLaFin, nouvelleFinDAbonnement,
-  GRACE_ABONNEMENT_JOURS,
+  GRACE_ABONNEMENT_JOURS, verrouiller,
 } from '../../src/lib/acces.ts';
 import {
   moisAccordes, ajouterMois, finDUneCure, finDeCure, MARGE_APRES_DERNIERE_SEANCE_JOURS,
@@ -612,6 +612,60 @@ p('une cliente sans rien dans la V2 : aucune date',
     .filter((l) => /^\s*(import\s|export\s+.*\sfrom\s|const\s+.*=\s*require\()/.test(l));
   p('la règle d\'accès n\'importe rien', imports.length === 0,
     imports.length ? `trouvé : ${imports[0].trim()}` : '');
+}
+
+/* ------------------------------------------------------------------ */
+/* 13. Le verrou : qui se retrouve dehors, et qui ne le sera jamais    */
+/* ------------------------------------------------------------------ */
+{
+  const expiree = { acces_cure_jusqu_au: ilYA(10), acces_abonnement_jusqu_au: null, role: 'user' };
+  const ouverte = { acces_cure_jusqu_au: null, acces_abonnement_jusqu_au: dans(20), role: 'user' };
+  const patronne = { acces_cure_jusqu_au: null, acces_abonnement_jusqu_au: null, role: 'admin' };
+
+  /* L'interrupteur commande, et rien d'autre ne peut le contourner. */
+  p('interrupteur fermé : personne n\'est verrouillé',
+    verrouiller(false, expiree, MAINTENANT) === false);
+  p('interrupteur ouvert : un accès expiré est verrouillé',
+    verrouiller(true, expiree, MAINTENANT) === true);
+  p('un accès en cours n\'est pas verrouillé',
+    verrouiller(true, ouverte, MAINTENANT) === false);
+
+  /*
+    LA RÈGLE QUI COMPTE LE PLUS. `null` veut dire « on n'a pas pu savoir » —
+    serveur muet, réseau coupé, base thérapeute injoignable. Si un jour
+    quelqu'un traite ce cas comme « pas d'accès », une panne de serveur
+    mettra dehors toutes les clientes en même temps.
+  */
+  p('on n\'a pas pu savoir (null) : la porte reste ouverte',
+    verrouiller(true, null, MAINTENANT) === false);
+  p('on n\'a pas encore demandé (undefined) : la porte reste ouverte',
+    verrouiller(true, undefined, MAINTENANT) === false);
+
+  /* On ne s'enferme pas dehors de sa propre application. */
+  p('un compte admin n\'est jamais verrouillé',
+    verrouiller(true, patronne, MAINTENANT) === false);
+
+  /* Le verrou ne regarde que les dates, jamais un libellé ou une étiquette. */
+  p('le verrou suit la plus lointaine des deux dates',
+    verrouiller(true,
+      { acces_cure_jusqu_au: ilYA(30), acces_abonnement_jusqu_au: dans(5), role: 'user' },
+      MAINTENANT) === false);
+
+  /*
+    L'interrupteur est livré FERMÉ. Ce contrôle tombe le jour où quelqu'un
+    l'ouvre — c'est exactement son rôle : qu'une mise en production qui met
+    des clientes dehors ne puisse pas passer inaperçue.
+  */
+  const reglages = readFileSync(
+    new URL('../../src/lib/fonctionnalites.ts', import.meta.url), 'utf8');
+  p('le verrou est livré fermé (ce contrôle doit tomber le jour où on l\'ouvre)',
+    /export const VERROU_ACCES = false;/.test(reglages));
+
+  /* Et une seule porte : le test est dans App.tsx, pas éparpillé. */
+  const app = readFileSync(new URL('../../src/App.tsx', import.meta.url), 'utf8');
+  p('une seule porte, posée dans App.tsx avant toute page',
+    app.includes('verrouiller(VERROU_ACCES, acces)')
+    && app.indexOf('verrouiller(VERROU_ACCES') < app.indexOf('const renderPage'));
 }
 
 /* ------------------------------------------------------------------ */

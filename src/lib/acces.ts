@@ -217,3 +217,35 @@ export function nouvelleFinDAbonnement(
   if (!r) return a;
   return r.getTime() > a.getTime() ? r : a;
 }
+
+/**
+ * Faut-il montrer l'écran de fin d'accès ?
+ *
+ * Cette fonction existe pour une seule raison : la règle qu'elle porte est
+ * trop grave pour vivre dans une condition au milieu d'un composant. Elle
+ * décide si une cliente est mise dehors.
+ *
+ * TROIS REFUS DE VERROUILLER, ET AUCUN N'EST UNE PRÉCAUTION EXCESSIVE :
+ *
+ *   - l'interrupteur est fermé — tant que `VERROU_ACCES` est à `false`,
+ *     cette fonction ne dit jamais oui, quoi qu'elle lise ;
+ *   - l'état est `null` ou `undefined` — on n'a PAS PU SAVOIR (réseau
+ *     coupé, serveur muet, base thérapeute injoignable). Ne pas savoir
+ *     n'est pas une raison de fermer la porte : le coût d'une erreur est
+ *     asymétrique. Laisser entrer quelqu'un à tort coûte quelques jours
+ *     d'application ; mettre dehors une cliente qui a payé, c'est un appel
+ *     au centre et une confiance abîmée ;
+ *   - `accesOuvert` dit oui — ce qui inclut toujours les comptes `admin`.
+ *
+ * Le jour où quelqu'un voudra « juste vérifier plus strictement », c'est
+ * cette fonction qu'il faudra changer, et ses contrôles tomberont.
+ */
+export function verrouiller(
+  interrupteurOuvert: boolean,
+  etat: DroitsDacces | null | undefined,
+  maintenant: Date = new Date(),
+): boolean {
+  if (!interrupteurOuvert) return false;
+  if (!etat) return false;
+  return !accesOuvert(etat, maintenant);
+}

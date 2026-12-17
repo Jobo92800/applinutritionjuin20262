@@ -17,8 +17,10 @@ import ProgressTracking from './components/ProgressTracking';
 import AdminPanel from './components/AdminPanel';
 import AccountProfile from './components/AccountProfile';
 import FoodAnalysis from './components/FoodAnalysis';
-import { releverLAcces } from './lib/accesApi';
-import { ANALYSE_PHOTO, CELEBRATION_BADGES } from './lib/fonctionnalites';
+import { releverLAcces, type EtatDacces } from './lib/accesApi';
+import { verrouiller } from './lib/acces';
+import AccesTermine from './components/AccesTermine';
+import { ANALYSE_PHOTO, CELEBRATION_BADGES, VERROU_ACCES } from './lib/fonctionnalites';
 import BadgeCelebration from './components/BadgeCelebration';
 import VisiteGuidee from './components/VisiteGuidee';
 
@@ -69,17 +71,29 @@ function AppContent() {
 
   /*
     L'accès : une fois connectée, on demande au serveur jusqu'à quand
-    l'application est comprise dans sa cure. Le serveur lit la cure dans la
-    base de l'application thérapeute et inscrit la date sur le profil.
+    l'application lui est ouverte. Le serveur lit la cure dans la base de
+    l'application thérapeute, inscrit la date sur le profil, et renvoie les
+    deux droits — la cure et l'abonnement.
 
-    On ne fait rien du résultat ici, et c'est voulu : la relève est posée là
-    pour que la date soit à jour le jour où l'écran de fin d'abonnement
-    arrivera. Si l'appel échoue, il échoue en silence — il ne doit jamais
-    gêner une cliente qui veut juste ouvrir son tableau de bord.
+    TROIS ÉTATS, ET LA DIFFÉRENCE EST VITALE :
+      `undefined` — on n'a pas encore demandé, ou la réponse n'est pas là ;
+      `null`      — on a demandé et on n'a pas pu savoir (réseau, serveur) ;
+      un objet    — on sait.
+
+    Seul le troisième autorise à fermer la porte. Si l'appel échoue, il
+    échoue en silence et l'application reste ouverte : ne pas savoir n'est
+    pas une raison de mettre quelqu'un dehors. C'est la même règle que dans
+    `accesApi.ts`, et elle doit rester vraie des deux côtés.
   */
+  const [acces, setAcces] = React.useState<EtatDacces | null | undefined>(undefined);
   React.useEffect(() => {
-    if (!user?.id) return;
-    void releverLAcces();
+    if (!user?.id) {
+      setAcces(undefined);
+      return;
+    }
+    let vivant = true;
+    void releverLAcces().then((lu) => { if (vivant) setAcces(lu ?? null); });
+    return () => { vivant = false; };
   }, [user?.id]);
 
   // Vérifier si l'utilisateur doit faire l'onboarding
@@ -109,6 +123,22 @@ function AppContent() {
       return <PasswordResetPage onBackToLogin={() => setShowPasswordReset(false)} />;
     }
     return <LoginForm />;
+  }
+
+  /*
+    LE VERROU. Il ne se referme que sur une certitude : un état relevé (donc
+    ni `undefined` ni `null`) qui dit que la porte est fermée. `accesOuvert`
+    laisse toujours passer les comptes `admin` — on ne s'enferme pas dehors
+    de sa propre application.
+
+    Placé ici, avant le questionnaire d'accueil et avant toute page : une
+    seule porte, qu'on ne peut pas contourner en changeant `?page=` dans
+    l'adresse. Si un jour quelqu'un veut laisser une page accessible malgré
+    l'expiration, c'est ce test qu'il faut changer, pas une exception glissée
+    dans un composant.
+  */
+  if (verrouiller(VERROU_ACCES, acces)) {
+    return <AccesTermine etat={acces ?? null} />;
   }
 
   const handleOnboardingComplete = async (data: any) => {
