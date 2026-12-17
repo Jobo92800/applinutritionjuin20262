@@ -21,16 +21,19 @@
   Ce sont des recopies : elles valent ce que vaut une lecture de registre,
   pas un Kbis. À RELIRE SUR LE KBIS avant la première vente réelle.
 
-  CE QUI RESTE À DÉCIDER, ET QU'AUCUN REGISTRE NE DONNERA :
+  CE QUE JONATHAN A TRANCHÉ LE 17 DÉCEMBRE 2026 :
 
-    - la forme juridique : les sources publiques se contredisent, SAS chez
-      l'une, SASU chez l'autre. Le Kbis tranche ;
-    - l'adresse électronique et le téléphone où une cliente peut
-      réclamer — un choix, pas une donnée : ce sera écrit sur une page que
-      lisent des clientes, et quelqu'un devra y répondre ;
-    - le nom du directeur de la publication. La présidente de MBDPRO est
-      une société (MBHPRO) ; un directeur de la publication est une
+    - forme juridique : SAS ;
+    - réclamations : contact@mabeautyplus.fr et 06 73 54 96 88. CE SONT
+      DES ENGAGEMENTS, pas des champs : ils s'affichent sur une page que
+      lisent des clientes, et quelqu'un doit y répondre ;
+    - directeur de la publication : Nicolas Maurey. La présidente de
+      MBDPRO est une société (MBHPRO) ; cette mention-ci demande une
       personne physique.
+
+  L'IDENTITÉ EST DONC COMPLÈTE, ET LE GARDE-FOU EST LEVÉ. `ABONNEMENT`
+  peut désormais passer à `true` — plus rien n'empêche de vendre. C'est
+  maintenant une décision, et plus un oubli possible.
 
   LE PRIX EST TTC. La TVA s'applique à 20 % sur un service numérique vendu
   à un particulier en France. 4,99 € est ce que la cliente paie, pas ce que
@@ -53,15 +56,15 @@ export interface Societe {
 
 export const SOCIETE: Societe = {
   denomination: 'MBDPRO',
-  formeJuridique: '',                       /* SAS ou SASU : le Kbis tranche */
+  formeJuridique: 'SAS',                    /* confirmé par Jonathan, 17 déc. 2026 */
   capital: '1 000 €',
   siret: '933 748 980 00010',
   rcs: 'RCS Nîmes',
   tvaIntracom: 'FR54933748980',
   adresse: '577 rue des Tamaris, 30240 Le Grau-du-Roi',
-  email: '',                                /* à choisir */
-  telephone: '',                            /* à choisir */
-  directeurPublication: '',                 /* une personne physique */
+  email: 'contact@mabeautyplus.fr',
+  telephone: '06 73 54 96 88',
+  directeurPublication: 'Nicolas Maurey',
 };
 
 /** Les champs encore vides. Liste vide = l'identité est complète. */

@@ -838,6 +838,18 @@ p('une cliente sans rien dans la V2 : aucune date',
     Ce contrôle tombera le jour où quelqu'un ouvrira `ABONNEMENT` en ayant
     oublié `src/lib/societe.ts`. C'est exactement son travail.
   */
+  /*
+    D'abord : le garde-fou sait-il encore détecter un manque ? Maintenant
+    que l'identité réelle est complète, le contrôle ci-dessous passerait
+    aussi si `mentionsManquantes` ne regardait plus rien.
+  */
+  p('le garde-fou repère encore une identité incomplète',
+    mentionsManquantes({
+      denomination: 'X', formeJuridique: 'SAS', capital: '1 €', siret: '1',
+      rcs: 'RCS X', tvaIntracom: 'FR1', adresse: 'ici',
+      email: '', telephone: '   ', directeurPublication: '',
+    }).length === 3);
+
   const manque = mentionsManquantes();
   p('l\'abonnement reste fermé tant que les mentions légales manquent',
     !ABONNEMENT || manque.length === 0,
