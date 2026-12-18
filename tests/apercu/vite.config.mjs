@@ -19,6 +19,7 @@ export default defineConfig({
       { find: /\.\.\/lib\/supabase$/, replacement: ici('./stub-supabase.tsx') },
       /* Pour la page recette : la modale ne demande au contexte que les favoris. */
       { find: /\.\.\/contexts\/DataContext$/, replacement: ici('./stub-data.tsx') },
+      { find: /\.\.\/lib\/supabase$/, replacement: ici('./stub-supabase.tsx') },
     ],
   },
 });

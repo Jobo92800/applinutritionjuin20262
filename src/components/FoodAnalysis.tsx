@@ -1,11 +1,10 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef } from 'react';
 import {
-  Camera, Upload, Zap, Save, Trash2, ChevronDown, ChevronUp,
-  Flame, Beef, Wheat, Droplets, Clock, CheckCircle, AlertCircle,
-  Image, History, X
+  Camera, Upload, Zap,
+  Flame, Beef, Wheat, Droplets, AlertCircle,
+  Image, X
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { useAuth } from '../contexts/AuthContext';
 
 interface FoodItem {
   name: string;
@@ -35,24 +34,27 @@ interface AnalysisResult {
   notes?: string;
 }
 
-interface SavedAnalysis {
-  id: string;
-  meal_name: string;
-  foods: FoodItem[];
-  total_calories: number;
-  total_protein: number;
-  total_carbs: number;
-  total_fat: number;
-  /** Vidée en base le 18 décembre 2026 ; l'application n'écrit ni ne lit plus rien ici. */
-  image_url?: string;
-  created_at: string;
-}
+/*
+  PLUS D'HISTORIQUE, PLUS DE TYPE `SavedAnalysis`, PLUS D'ONGLETS.
 
-type Tab = 'analyze' | 'history';
+  Décision de Jonathan, le 18 décembre 2026 : « outil à usage unique, on
+  verra pour améliorer plus tard une fois qu'elle sera en ligne et testée
+  par les utilisateurs ».
+
+  Ce n'est pas une coupe par défaut, c'est la bonne forme pour l'usage réel :
+  une cliente devant un rayon pose une question et veut la réponse. Une
+  question posée devant un rayon n'a pas besoin de survivre à sa réponse.
+
+  Et l'historique n'a JAMAIS fonctionné : la table `food_analyses` n'a jamais
+  été créée dans ce projet Supabase, sa migration n'a jamais été passée. On
+  ne retire donc rien à personne — il n'y avait aucun utilisateur à décevoir,
+  et aucune photo n'a jamais été stockée.
+
+  Si le besoin d'un suivi apparaît à l'usage, il reviendra avec ce que les
+  clientes en auront dit, et non avec ce qu'on aura supposé.
+*/
 
 export default function FoodAnalysis() {
-  const { user } = useAuth();
-  const [tab, setTab] = useState<Tab>('analyze');
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -65,40 +67,14 @@ export default function FoodAnalysis() {
   const [restants, setRestants] = useState<number | null>(null);
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
-  const [savedSuccess, setSavedSuccess] = useState(false);
-  const [history, setHistory] = useState<SavedAnalysis[]>([]);
-  const [loadingHistory, setLoadingHistory] = useState(false);
-  const [expandedHistory, setExpandedHistory] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
 
-  const loadHistory = useCallback(async () => {
-    if (!user) return;
-    setLoadingHistory(true);
-    try {
-      const { data, error: err } = await supabase
-        .from('food_analyses')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
-        .limit(20);
-      if (!err && data) setHistory(data as SavedAnalysis[]);
-    } finally {
-      setLoadingHistory(false);
-    }
-  }, [user]);
-
-  useEffect(() => {
-    if (tab === 'history') loadHistory();
-  }, [tab, loadHistory]);
 
   const handleFileSelect = (file: File) => {
     setImageFile(file);
     setResult(null);
     setError(null);
-    setSavedSuccess(false);
     const reader = new FileReader();
     reader.onload = (e) => setImagePreview(e.target?.result as string);
     reader.readAsDataURL(file);
@@ -146,7 +122,6 @@ export default function FoodAnalysis() {
     setIsAnalyzing(true);
     setError(null);
     setResult(null);
-    setSavedSuccess(false);
 
     try {
       /* La photo réduite part ; l'originale ne quitte pas le téléphone. */
@@ -208,7 +183,7 @@ export default function FoodAnalysis() {
           }))
         : [];
       const normalized: AnalysisResult = {
-        mealName: typeof data?.mealName === 'string' ? data.mealName : 'Repas analysé',
+        mealName: typeof data?.mealName === 'string' ? data.mealName : 'Photo analysée',
         foods,
         totalCalories: data?.totalCalories !== undefined ? num(data.totalCalories) : foods.reduce((s, f) => s + f.calories, 0),
         totalProtein: data?.totalProtein !== undefined ? num(data.totalProtein) : foods.reduce((s, f) => s + f.protein, 0),
@@ -225,57 +200,12 @@ export default function FoodAnalysis() {
     }
   };
 
-  const handleSave = async () => {
-    if (!result || !user) return;
-    setIsSaving(true);
-    try {
-      /*
-        LA PHOTO N'EST PLUS ENREGISTRÉE.
-
-        `image_url` ne contenait pas une adresse mais la photo elle-même, en
-        base64, dans une colonne texte : 4 Mo de texte pour une photo de 3 Mo,
-        et ce sont des photos de clientes d'un parcours de santé.
-
-        Jonathan, le 18 décembre 2026 : « on peut jeter les photos, c'est
-        juste quand la cliente est au magasin ou au marché et veut se faire
-        une idée des calories du produit ». Une question posée devant un
-        rayon n'a pas besoin de survivre à la réponse. On garde le résultat,
-        pas l'image.
-      */
-      const { error: err } = await supabase.from('food_analyses').insert({
-        user_id: user.id,
-        foods: result.foods,
-        total_calories: Math.round(result.totalCalories),
-        total_protein: result.totalProtein,
-        total_carbs: result.totalCarbs,
-        total_fat: result.totalFat,
-        meal_name: result.mealName,
-      });
-      if (err) throw err;
-      setSavedSuccess(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erreur lors de la sauvegarde');
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const handleDelete = async (id: string) => {
-    setDeletingId(id);
-    try {
-      await supabase.from('food_analyses').delete().eq('id', id);
-      setHistory((prev) => prev.filter((h) => h.id !== id));
-    } finally {
-      setDeletingId(null);
-    }
-  };
 
   const reset = () => {
     setImageFile(null);
     setImagePreview(null);
     setResult(null);
     setError(null);
-    setSavedSuccess(false);
   };
 
   return (
@@ -317,30 +247,8 @@ export default function FoodAnalysis() {
         )}
       </div>
 
-      {/* Tabs */}
-      <div className="flex bg-gray-100 rounded-xl p-1 gap-1">
-        {([['analyze', Camera, 'Analyser'], ['history', History, 'Historique']] as const).map(
-          ([id, Icon, label]) => (
-            <button
-              key={id}
-              onClick={() => setTab(id)}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition-all ${
-                tab === id
-                  ? 'bg-white text-green-700'
-                  : 'text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              {label}
-            </button>
-          )
-        )}
-      </div>
-
-      {/* Analyze Tab */}
-      {tab === 'analyze' && (
-        <div className="space-y-5">
-          {/* Image upload zone */}
+      <div className="space-y-5">
+        {/* Image upload zone */}
           {!imagePreview ? (
             <div
               onClick={() => fileInputRef.current?.click()}
@@ -350,7 +258,7 @@ export default function FoodAnalysis() {
                 <Image className="w-8 h-8 text-green-600" />
               </div>
               <div className="text-center">
-                <p className="font-semibold text-gray-700">Importer une photo de repas</p>
+                <p className="font-semibold text-gray-700">Importer une photo</p>
                 <p className="text-sm text-gray-400 mt-1">Cliquez pour choisir depuis votre galerie</p>
               </div>
               <div className="flex gap-3">
@@ -390,7 +298,7 @@ export default function FoodAnalysis() {
               <div className="relative">
                 <img
                   src={imagePreview}
-                  alt="Repas a analyser"
+                  alt="La photo à analyser"
                   className="w-full max-h-72 object-cover"
                 />
                 <button
@@ -454,7 +362,7 @@ export default function FoodAnalysis() {
             <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
               {/* Meal name header */}
               <div className="bg-degrade-profond px-6 py-4">
-                <p className="text-green-100 text-xs font-medium uppercase tracking-wide">Analyse du repas</p>
+                <p className="text-green-100 text-xs font-medium uppercase tracking-wide">Ce que montre la photo</p>
                 <h2 className="text-white text-xl font-bold mt-0.5">{result.mealName}</h2>
                 {/*
                   D'où viennent les chiffres. « 94 kcal, c'est écrit sur le
@@ -504,64 +412,22 @@ export default function FoodAnalysis() {
                   <Zap className="w-4 h-4" />
                   Relancer
                 </button>
+                {/*
+                  Il n'y a plus rien à sauvegarder : le résultat vit le temps
+                  qu'elle le regarde. Le bouton « Nouvelle photo » remet
+                  l'écran à zéro — c'est le seul geste qui reste.
+                */}
                 <button
-                  onClick={handleSave}
-                  disabled={isSaving || savedSuccess}
-                  className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
-                    savedSuccess
-                      ? 'bg-green-100 text-green-700 border border-green-200'
-                      : 'bg-marine-700 hover:bg-marine-800 text-white'
-                  }`}
+                  onClick={reset}
+                  className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold bg-marine-700 hover:bg-marine-800 text-white transition-colors"
                 >
-                  {isSaving ? (
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  ) : savedSuccess ? (
-                    <><CheckCircle className="w-4 h-4" /> Sauvegarde!</>
-                  ) : (
-                    <><Save className="w-4 h-4" /> Sauvegarder dans l'historique</>
-                  )}
+                  <Camera className="w-4 h-4" />
+                  Nouvelle photo
                 </button>
               </div>
             </div>
           )}
         </div>
-      )}
-
-      {/* History Tab */}
-      {tab === 'history' && (
-        <div className="space-y-4">
-          {loadingHistory ? (
-            <div className="space-y-3">
-              {[...Array(3)].map((_, i) => (
-                <div key={i} className="h-20 bg-white rounded-2xl border border-gray-200 animate-pulse" />
-              ))}
-            </div>
-          ) : history.length === 0 ? (
-            <div className="text-center py-16 text-gray-400">
-              <History className="w-12 h-12 mx-auto mb-3 opacity-40" />
-              <p className="font-medium">Aucune analyse sauvegardee</p>
-              <p className="text-sm mt-1">Analysez un repas et sauvegardez-le pour le retrouver ici.</p>
-              <button
-                onClick={() => setTab('analyze')}
-                className="mt-4 px-4 py-2 bg-marine-700 text-white rounded-lg text-sm font-medium hover:bg-marine-800 transition-colors"
-              >
-                Analyser un repas
-              </button>
-            </div>
-          ) : (
-            history.map((item) => (
-              <HistoryCard
-                key={item.id}
-                item={item}
-                expanded={expandedHistory === item.id}
-                onToggle={() => setExpandedHistory(expandedHistory === item.id ? null : item.id)}
-                onDelete={() => handleDelete(item.id)}
-                isDeleting={deletingId === item.id}
-              />
-            ))
-          )}
-        </div>
-      )}
     </div>
   );
 }
@@ -616,84 +482,6 @@ function FoodItemRow({ food, totalCalories }: { food: FoodItem; totalCalories: n
         <span><span className="font-medium text-amber-600">{food.carbs.toFixed(1)}g</span> gluc.</span>
         <span><span className="font-medium text-blue-600">{food.fat.toFixed(1)}g</span> lip.</span>
       </div>
-    </div>
-  );
-}
-
-function HistoryCard({
-  item, expanded, onToggle, onDelete, isDeleting,
-}: {
-  item: SavedAnalysis;
-  expanded: boolean;
-  onToggle: () => void;
-  onDelete: () => void;
-  isDeleting: boolean;
-}) {
-  const date = new Date(item.created_at);
-  const dateStr = date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-  const timeStr = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-
-  return (
-    <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
-      <div className="flex items-center gap-4 p-4">
-        {/*
-          Plus de vignette : les photos ne sont plus conservées, et celles qui
-          l'avaient été ont été effacées le 18 décembre 2026. Le texte prend
-          toute la largeur plutôt que de laisser un carré vide.
-        */}
-        <div className="flex-1 min-w-0">
-          <p className="font-semibold text-gray-800 truncate">{item.meal_name}</p>
-          <div className="flex items-center gap-1.5 text-xs text-gray-400 mt-0.5">
-            <Clock className="w-3 h-3" />
-            {dateStr} a {timeStr}
-          </div>
-          <div className="flex gap-3 mt-2">
-            <span className="text-xs font-bold text-orange-600">{item.total_calories} kcal</span>
-            <span className="text-xs text-gray-400">P: {Number(item.total_protein).toFixed(1)}g</span>
-            <span className="text-xs text-gray-400">G: {Number(item.total_carbs).toFixed(1)}g</span>
-            <span className="text-xs text-gray-400">L: {Number(item.total_fat).toFixed(1)}g</span>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
-          <button
-            onClick={onDelete}
-            disabled={isDeleting}
-            className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
-          >
-            {isDeleting ? (
-              <div className="w-3.5 h-3.5 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
-            ) : (
-              <Trash2 className="w-4 h-4" />
-            )}
-          </button>
-          <button
-            onClick={onToggle}
-            className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-50 rounded-lg transition-colors"
-          >
-            {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-          </button>
-        </div>
-      </div>
-
-      {expanded && Array.isArray(item.foods) && item.foods.length > 0 && (
-        <div className="border-t border-gray-100 px-4 pb-4 pt-3 space-y-2">
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Aliments</p>
-          {(item.foods as FoodItem[]).map((food, i) => (
-            <div key={i} className="flex items-center justify-between py-1.5 border-b border-gray-50 last:border-0">
-              <div>
-                <span className="text-sm text-gray-700">{food.name}</span>
-                <span className="text-xs text-gray-400 ml-1.5">~{food.portionGrams}g</span>
-              </div>
-              <div className="flex gap-3 text-xs">
-                <span className="font-semibold text-orange-600">{Math.round(food.calories)} kcal</span>
-                <span className="text-gray-400">P {food.protein.toFixed(1)}g</span>
-                <span className="text-gray-400">G {food.carbs.toFixed(1)}g</span>
-                <span className="text-gray-400">L {food.fat.toFixed(1)}g</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

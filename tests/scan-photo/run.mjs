@@ -104,7 +104,27 @@ p('la consommation réelle de chaque appel est enregistrée',
 p('la table garde de quoi mesurer le coût',
   /jetons_envoyes integer/.test(migration) && /modele text/.test(migration));
 
-/* --- 5. Ce qui est dit à la cliente ------------------------------------- */
+/* --- 5. L'outil à usage unique ------------------------------------------ */
+/*
+  Jonathan, le 18 décembre 2026 : « outil à usage unique, on verra pour
+  améliorer plus tard une fois qu'elle sera en ligne et testée par les
+  utilisateurs ».
+
+  L'historique n'a JAMAIS fonctionné — la table `food_analyses` n'a jamais été
+  créée dans ce projet. On ne retire donc rien à personne. Ces contrôles
+  garantissent qu'on ne le remet pas par réflexe : tant qu'aucune cliente n'a
+  dit en avoir besoin, l'écran ne doit rien écrire en base.
+*/
+p('l\'écran n\'écrit plus rien en base',
+  !/supabase\.from\('food_analyses'\)/.test(ecran));
+p('il n\'y a plus d\'onglet historique',
+  !/tab === 'history'/.test(ecran) && !/setTab/.test(ecran));
+p('ni de bouton de sauvegarde',
+  !/Sauvegarder dans l/.test(ecran));
+p('le seul geste qui reste est de reprendre une photo',
+  /Nouvelle photo/.test(ecran));
+
+/* --- 6. Ce qui est dit à la cliente ------------------------------------- */
 p('l\'avertissement de Flora est là',
   /C'est une estimation, pas une mesure/.test(ecran));
 p('le prompt demande de LIRE l\'étiquette plutôt que de deviner',
