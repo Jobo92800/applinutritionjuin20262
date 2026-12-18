@@ -24,6 +24,25 @@ const SERIES = [
 /** Gris-doux : la ligne de seuil ne crie pas, elle situe. */
 const COULEUR_OBJECTIF = '#9BABAB';
 
+/*
+  La pesée faite à la maison. Décision de Flora du 14 décembre 2026 :
+  « centre en aqua, maison en gris, À ÉGALITÉ ».
+
+  « À égalité » est le mot qui compte, et c'est ce qui change ici. Jusqu'au
+  18 décembre, la pesée du centre était un point PLEIN et plus GROS, celle
+  de la cliente un point CREUX : un cercle vide, de la taille d'un oubli.
+  La cliente qui se pèse tous les lundis chez elle voyait son travail
+  dessiné comme une absence, et celui de la thérapeute comme une présence.
+
+  Désormais les deux points ont la même taille et sont tous deux pleins.
+  Seule la couleur dit qui a tenu la balance — un fait, pas un classement.
+
+  Le gris (`ardoise.500`) est un ton de la charte, plus franc que le
+  gris-doux de la ligne d'objectif : il ne faut pas confondre une mesure
+  avec un repère.
+*/
+const COULEUR_MAISON = '#7C9091';
+
 export default function ProgressTracking() {
   const {
     weightEntries,
@@ -368,10 +387,10 @@ export default function ProgressTracking() {
           {/*
             Points sur les courbes.
 
-            Un point **plein** vient d'une pesée faite au centre, un point
-            **creux** d'une pesée que la cliente a saisie elle-même. Même
-            couleur, même courbe : ce sont les mêmes mesures, on distingue
-            seulement qui les a prises.
+            La COULEUR dit qui a tenu la balance : la teinte de la courbe
+            pour une pesée faite au centre, le gris pour une pesée que la
+            cliente a saisie elle-même. Même taille, même trait : ce sont
+            les mêmes mesures, et aucune ne vaut plus que l'autre.
           */}
           {measurementPoints.map(measurement =>
             measurement.points.map((point, index) => {
@@ -381,9 +400,9 @@ export default function ProgressTracking() {
                 <circle
                   cx={point!.x}
                   cy={point!.y}
-                  r={duCentre ? 5.5 : 5}
-                  fill={duCentre ? measurement.color : '#ffffff'}
-                  stroke={duCentre ? '#ffffff' : measurement.color}
+                  r={5}
+                  fill={duCentre ? measurement.color : COULEUR_MAISON}
+                  stroke="#ffffff"
                   strokeWidth="2.5"
                   filter="url(#shadow)"
                   className="cursor-pointer transition-all"
@@ -697,13 +716,16 @@ export default function ProgressTracking() {
                 <div className="w-3 h-1 border-dashed border" style={{ backgroundColor: COULEUR_OBJECTIF, borderColor: COULEUR_OBJECTIF }}></div>
                 <span>Objectif ({weightGoal}kg)</span>
               </div>
-              {/* Qui a pris la mesure : point plein = au centre, creux = chez vous. */}
+              {/* Qui a tenu la balance : la couleur de la courbe au centre, le gris chez vous. */}
               {userEntries.some((e) => e.source === 'centre') && (
                 <div className="flex items-center space-x-2">
-                  <span className="w-3 h-3 rounded-full border-2 border-mab-aqua bg-white"></span>
-                  <span>Chez vous</span>
-                  <span className="w-3 h-3 rounded-full bg-mab-aqua ring-2 ring-white ml-2"></span>
+                  <span className="w-3 h-3 rounded-full bg-mab-aqua ring-2 ring-white"></span>
                   <span>Au centre</span>
+                  <span
+                    className="w-3 h-3 rounded-full ring-2 ring-white ml-2"
+                    style={{ backgroundColor: COULEUR_MAISON }}
+                  ></span>
+                  <span>Chez vous</span>
                 </div>
               )}
             </div>

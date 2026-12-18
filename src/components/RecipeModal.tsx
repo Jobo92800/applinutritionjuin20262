@@ -374,6 +374,14 @@ export default function RecipeModal({ recipe, isOpen, onClose, repas }: RecipeMo
                       </div>
                       <span className="text-gray-600 font-medium text-right">
                         {ingredient.quantity} {ingredient.unit}
+                        {/*
+                          L'état dans lequel on pèse, collé au poids et à voix
+                          basse. « 60 g (cru) » : c'est la seule place où la
+                          mention sert, parce que c'est là qu'on pose la balance.
+                        */}
+                        {ingredient.etat && (
+                          <span className="text-xs font-normal text-gray-500"> ({ingredient.etat})</span>
+                        )}
                         {/* Le poids pesé reste la référence ; l'équivalent ménager
                             est là pour qu'elle puisse cuisiner sans balance. */}
                         {ingredient.household && (

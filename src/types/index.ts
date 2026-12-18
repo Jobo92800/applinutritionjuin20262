@@ -162,6 +162,19 @@ export interface Ingredient {
     reste hors du nom, parce que la liste de courses additionne sur le nom.
   */
   household?: string;
+  /*
+    Format v2 seulement. « cru », « sec »… l'état dans lequel l'ingrédient
+    est PESÉ. Décision de Flora du 14 décembre 2026.
+
+    60 g de riz cru et 60 g de riz cuit ne sont pas la même chose : l'un
+    donne trois fois l'autre dans l'assiette, et les calories de la recette
+    sont calculées sur l'état indiqué. Sans la mention, une cliente qui
+    pèse son riz déjà cuit mange un tiers de ce qui était prévu, et ne
+    comprend pas pourquoi sa courbe ne bouge pas.
+
+    Ne va PAS dans la liste de courses : on y achète du riz, pas du riz cru.
+  */
+  etat?: string;
   partner?: LienPartenaire | null;
   category: 'fruits-legumes' | 'boucherie-charcuterie' | 'poisson' | 'produits-laitiers' | 'epicerie-salee' | 'epicerie-sucree' | 'boisson' | 'surgeles' | 'boulangerie-patisserie' | 'bio-dietetique' | 'condiments-assaisonnements' | 'complements-alimentaires';
 }

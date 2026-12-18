@@ -164,6 +164,26 @@ p('le nom ne contient pas l\'équivalent ménager',
 p('l\'équivalent ménager est à côté, pas perdu',
   potimarron.household === '1 belle tranche');
 
+/*
+  L'ÉTAT DE PESÉE (décision de Flora du 14 décembre 2026). 60 g de riz cru
+  et 60 g de riz cuit ne sont pas la même chose : l'un donne trois fois
+  l'autre dans l'assiette, et les calories de la recette sont calculées sur
+  l'état indiqué. Sans la mention, une cliente qui pèse son riz déjà cuit
+  mange un tiers de ce qui était prévu, et ne comprend pas pourquoi sa
+  courbe ne bouge pas.
+*/
+p('l\'état dans lequel on pèse arrive jusqu\'à l\'écran',
+  potimarron.etat === 'cru');
+p('et chaque ingrédient en porte un',
+  herites.every((i) => typeof i.etat === 'string' && i.etat.length > 0));
+
+/*
+  MAIS PAS DANS LE NOM, et donc pas dans la liste de courses : on y achète
+  du riz, pas du riz cru. Le nom reste la clé d'addition.
+*/
+p('l\'état ne contamine pas le nom',
+  herites.every((i) => !/\b(cru|cuit|sec)\b/i.test(i.name)));
+
 const curcuma = herites.find((i) => i.name === 'Curcuma');
 p('le lien partenaire survit à la projection',
   curcuma.partner?.brand === 'Amoseeds');

@@ -176,6 +176,8 @@ export function ingredientsHerites(ingredients: IngredientPalier[] | null | unde
     unit: 'g',
     category: i.aisle,
     household: i.household || undefined,
+    /* L'état dans lequel l'ingrédient est pesé — voir `Ingredient.etat`. */
+    etat: i.state || undefined,
     partner: i.partner || null,
   }));
 }
