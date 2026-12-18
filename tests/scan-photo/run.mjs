@@ -76,6 +76,13 @@ p('et aucune politique ne l\'ouvre aux clientes',
 */
 p('les photos déjà enregistrées sont effacées',
   /update food_analyses set image_url = ''/.test(migration));
+/*
+  ET LA MIGRATION NE DOIT PAS ÉCHOUER LÀ OÙ LA TABLE N'EXISTE PAS. En
+  production, `food_analyses` n'a jamais été créée : sa migration est dans le
+  dépôt mais n'a jamais été passée. Le nettoyage est donc gardé.
+*/
+p('le nettoyage est gardé par une vérification d\'existence',
+  /to_regclass\('public\.food_analyses'\) is not null/.test(migration));
 p('l\'application n\'écrit plus la photo en base',
   !/image_url: imagePreview/.test(ecran));
 p('et ne l\'affiche plus dans l\'historique',

@@ -20,11 +20,33 @@
   atteindre le but, et laisse la décision sur la colonne elle-même ouverte.
   Les analyses gardées (noms, calories, macros) ne sont pas touchées.
 */
-update food_analyses set image_url = '' where image_url <> '';
+/*
+  LA TABLE PEUT NE PAS EXISTER, et c'est le cas en production.
 
-comment on column food_analyses.image_url is
-  'Vidée le 18 décembre 2026 : les photos ne sont plus conservées. '
-  'L''application n''écrit plus rien ici.';
+  Découvert le 18 décembre 2026 en lançant cette migration : `food_analyses`
+  n'a jamais été créée dans ce projet Supabase. Sa migration
+  (20260613091808) est dans le dépôt mais n'a jamais été passée. Le bouton
+  « Sauvegarder dans l'historique » n'a donc jamais fonctionné — personne ne
+  l'a vu, parce que l'écran est caché depuis octobre.
+
+  Une bonne nouvelle au passage : AUCUNE PHOTO N'A JAMAIS ÉTÉ STOCKÉE. Le
+  nettoyage ci-dessous n'a rien à nettoyer ici. Il reste utile pour tout
+  autre environnement où la table existe, d'où le garde.
+*/
+do $$
+begin
+  if to_regclass('public.food_analyses') is not null then
+    update food_analyses set image_url = '' where image_url <> '';
+
+    comment on column food_analyses.image_url is
+      'Vidée le 18 décembre 2026 : les photos ne sont plus conservées. '
+      'L''application n''écrit plus rien ici.';
+
+    raise notice 'food_analyses : photos effacées.';
+  else
+    raise notice 'food_analyses absente : rien à nettoyer, aucune photo n''a jamais été stockée.';
+  end if;
+end $$;
 
 -- ---------------------------------------------------------------------------
 -- 2. Le compteur d'appels
@@ -68,10 +90,9 @@ alter table scans_photo enable row level security;
 -- ---------------------------------------------------------------------------
 /*
 select
-  (select count(*) from food_analyses)                            as analyses_gardees,
-  (select count(*) from food_analyses where image_url <> '')      as photos_restantes,
-  (select count(*) from scans_photo)                              as scans_comptes,
+  to_regclass('public.food_analyses') is not null  as table_historique_existe,
+  (select count(*) from scans_photo)               as scans_comptes,
   (select count(*) from pg_policies
-     where tablename = 'scans_photo')                             as politiques_sur_le_compteur;
--- attendu : photos_restantes = 0, politiques_sur_le_compteur = 0
+     where tablename = 'scans_photo')              as politiques_sur_le_compteur;
+-- attendu : politiques_sur_le_compteur = 0
 */
