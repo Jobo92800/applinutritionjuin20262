@@ -1,7 +1,7 @@
 import { useState, ReactNode } from 'react';
 import {
   ChevronDown, Smartphone, LogIn, Home, Headphones, Fingerprint, TrendingUp, Book, Settings,
-  MessageCircle, FileText, Bell, LifeBuoy, Compass,
+  MessageCircle, FileText, Bell, LifeBuoy, Compass, Camera,
 } from 'lucide-react';
 import PushNotificationSettings from './PushNotificationSettings';
 
@@ -180,6 +180,19 @@ export default function Aide({ onPageChange, onDemarrerVisite }: Props) {
       ),
     },
     {
+      id: 'photo', icone: Camera, titre: 'Analyse calorique par photo',
+      resume: 'Au magasin ou devant votre assiette, un ordre de grandeur.',
+      page: 'food-analysis',
+      contenu: (
+        <div className="space-y-4">
+          <p className="text-[15px] leading-7 text-gray-700">Devant un rayon, au marché, ou devant votre assiette : photographiez, et l'application vous donne un ordre de grandeur des calories. <b>Trois analyses par jour</b>, le compte se remet à zéro chaque matin.</p>
+          <p className="text-[15px] leading-7 text-gray-700">Quand une étiquette est lisible sur l'emballage, l'application <b>lit les valeurs qui y sont écrites</b> et vous le dit. Sans étiquette, elle évalue à l'œil : le résultat porte alors la mention « Valeurs estimées ».</p>
+          <p className="text-[15px] leading-7 text-gray-700">Rien n'est conservé : ni la photo, ni le résultat. La réponse s'affiche, vous la lisez, et elle s'en va.</p>
+          <Astuce rose enfants={<><b>C'est une estimation, pas une mesure.</b> Fiez-vous à l'emballage quand il y en a un, et gardez ces chiffres comme un ordre de grandeur — pas comme une pesée.</>} />
+        </div>
+      ),
+    },
+    {
       id: 'compte', icone: Settings, titre: 'Mon compte',
       resume: 'Votre taille, votre objectif de poids, vos préférences.',
       page: 'account',
@@ -203,9 +216,6 @@ export default function Aide({ onPageChange, onDemarrerVisite }: Props) {
       ),
     },
   ];
-
-  /* La carte de l'analyse photo a été retirée avec la fonctionnalité
-     (lib/fonctionnalites) : la remettre ici le jour où elle rouvre. */
 
   const NOMS_PAGES: Record<string, string> = {
     account: 'Ouvrir Mon compte', podcasts: 'Ouvrir Mon parcours', profil: 'Ouvrir Mon profil',

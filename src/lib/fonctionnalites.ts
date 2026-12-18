@@ -12,14 +12,25 @@
 */
 
 /**
- * L'analyse calorique d'une photo d'assiette.
+ * L'analyse calorique d'une photo.
  *
- * Mise en sommeil le 23 octobre 2026, à la demande de Jonathan : la
- * fonctionnalité existe et fonctionne, mais elle n'est pas prête à être
- * mise entre les mains des clientes. Pour la rouvrir : passer à `true`,
- * et remettre sa section dans `docs/guide-cliente/guide.html`.
+ * Mise en sommeil le 23 octobre 2026, ROUVERTE le 18 décembre 2026, une
+ * fois les trois choses qui manquaient mises en place :
+ *
+ *   — la porte était ouverte : la fonction serveur acceptait la clé
+ *     publique du navigateur, donc n'importe qui pouvait la faire tourner
+ *     aux frais de MAbeautyplus. Elle vérifie maintenant que l'appelante
+ *     est une cliente connectée ;
+ *   — rien ne comptait : trois analyses par jour et par cliente, comptées
+ *     dans `scans_photo` ;
+ *   — rien ne disait que c'était une estimation. L'avertissement demandé
+ *     par Flora est en haut de l'écran, et chaque résultat dit s'il vient
+ *     d'une étiquette lue ou d'une évaluation à l'œil.
+ *
+ * L'écran ne garde rien : pas de photo, pas d'historique. Une question
+ * posée devant un rayon n'a pas besoin de survivre à sa réponse.
  */
-export const ANALYSE_PHOTO = false;
+export const ANALYSE_PHOTO = true;
 
 /**
  * La fenêtre de félicitations quand un badge se débloque.

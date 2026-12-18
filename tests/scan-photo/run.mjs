@@ -124,7 +124,25 @@ p('ni de bouton de sauvegarde',
 p('le seul geste qui reste est de reprendre une photo',
   /Nouvelle photo/.test(ecran));
 
-/* --- 6. Ce qui est dit à la cliente ------------------------------------- */
+/* --- 6. L'écran est bien ouvert ------------------------------------------ */
+/*
+  Rouvert le 18 décembre 2026, après la porte fermée, le quota posé et
+  l'avertissement de Flora mis en haut de l'écran. Si quelqu'un repasse le
+  drapeau à `false`, ces contrôles le diront plutôt que de laisser l'écran
+  disparaître en silence.
+*/
+const drapeaux = readFileSync(new URL('../../src/lib/fonctionnalites.ts', import.meta.url), 'utf8');
+const aide = readFileSync(new URL('../../src/components/Aide.tsx', import.meta.url), 'utf8');
+const guide = readFileSync(new URL('../../docs/guide-cliente/guide.html', import.meta.url), 'utf8');
+
+p('l\'écran est ouvert aux clientes',
+  /export const ANALYSE_PHOTO = true/.test(drapeaux));
+p('l\'aide de l\'application explique l\'écran',
+  /Analyse calorique par photo/.test(aide) && /Trois analyses par jour/.test(aide));
+p('le guide cliente aussi, sans parler d\'un historique disparu',
+  /Analyse calorique par photo/.test(guide) && !/Sauvegarder dans l'historique/.test(guide));
+
+/* --- 7. Ce qui est dit à la cliente ------------------------------------- */
 p('l\'avertissement de Flora est là',
   /C'est une estimation, pas une mesure/.test(ecran));
 p('le prompt demande de LIRE l\'étiquette plutôt que de deviner',
