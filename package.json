@@ -19,7 +19,8 @@
     "test:acces": "node tests/acces/run.mjs",
     "test:abonnement": "node tests/abonnement/webhook.mjs",
     "test:scan": "node tests/scan-photo/run.mjs",
-    "apercu:verrou": "vite --config tests/apercu/vite.config.mjs"
+    "apercu:verrou": "vite --config tests/apercu/vite.config.mjs",
+    "test:palier": "tsx tests/palier-questions/run.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.108.2",

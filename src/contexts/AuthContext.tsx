@@ -8,7 +8,13 @@ interface AuthUser {
   id: string;
   email: string;
   name: string;
-  role: 'admin' | 'user';
+  /*
+    `therapeute` manquait ici depuis l'ajout du rôle, le 17 décembre 2026.
+    La base l'accepte (contrainte `profiles_role_check`) et la ligne 315 le
+    recopie tel quel : une thérapeute arrivait donc avec un rôle que le type
+    disait impossible, et TypeScript refusait tout test sur lui.
+  */
+  role: 'admin' | 'user' | 'therapeute';
   subscription_tier: '1_month' | '3_month' | '6_month' | 'admin' | 'user';
   createdAt: string;
   isOnboardingComplete?: boolean;
@@ -37,6 +43,20 @@ interface AuthUser {
   };
 }
 
+/*
+  LES QUATRE RÉPONSES QUI DONNENT SON PALIER À UNE CLIENTE.
+
+  Ce sont exactement les quatre champs que `palierDuProfil` lit. Pas un de
+  plus : ni poids, ni taille, ni objectif. Ceux-là ont leurs propres écrans,
+  et les redemander ici écraserait des mesures déjà prises au centre.
+*/
+export interface ReponsesDuPalier {
+  gender: 'homme' | 'femme';
+  age: '18-30' | '31-70' | '71+';
+  activityLevel: 'faible' | 'moderee' | 'elevee';
+  metabolism: 'normal' | 'ralentissement';
+}
+
 interface AuthContextType {
   user: AuthUser | null;
   login: (email: string, password: string) => Promise<'success' | 'invalid_credentials' | 'error'>;
@@ -45,6 +65,11 @@ interface AuthContextType {
   completeOnboarding: (data: any) => Promise<void>;
   /** Enregistre le nombre de personnes du foyer (1 à 4). `false` si la base refuse. */
   definirFoyerPersonnes: (personnes: number) => Promise<boolean>;
+  /**
+   * Enregistre les quatre réponses qui donnent son Palier à la cliente.
+   * `false` si la base refuse. Voir `QuestionsDuPalier`.
+   */
+  enregistrerLeProfilNutrition: (reponses: ReponsesDuPalier) => Promise<boolean>;
   refreshProfile: () => Promise<void>;
   logout: () => Promise<void>;
   isLoading: boolean;
@@ -613,6 +638,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return true;
   };
 
+  /*
+    LES QUATRE RÉPONSES DU PALIER.
+
+    Volontairement séparée de `completeOnboarding`, qui fait bien plus :
+    elle écrit aussi le poids, la taille, l'objectif, ET crée une première
+    pesée. Sur une cliente qui se pèse depuis des mois, ce serait une
+    fausse pesée du jour et un objectif écrasé.
+
+    Ici on n'écrit que les quatre champs du Palier, et on ne touche pas à
+    `onboarding_complete` : ces clientes ont déjà passé l'accueil, c'est
+    précisément pour ça que leur profil est resté vide.
+  */
+  const enregistrerLeProfilNutrition = async (
+    reponses: ReponsesDuPalier,
+  ): Promise<boolean> => {
+    if (!user) return false;
+    const avant = user.profile;
+
+    const poser = (p: typeof avant) => setUser((u) => (u ? { ...u, profile: p } : u));
+
+    poser({ ...(user.profile || {}), ...reponses });
+    if (!isSupabaseConfigured) return true;
+
+    const { error } = await supabase
+      .from('profiles')
+      .update({
+        gender: reponses.gender,
+        age: reponses.age,
+        activity_level: reponses.activityLevel,
+        metabolism: reponses.metabolism,
+      })
+      .eq('id', user.id);
+
+    if (error) {
+      console.error('Enregistrement du profil nutrition refusé :', error);
+      poser(avant);
+      return false;
+    }
+    return true;
+  };
+
   const refreshProfile = async () => {
     try {
       const { data: { user: authUser } } = await supabase.auth.getUser();
@@ -685,6 +751,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       requestPasswordReset,
       completeOnboarding,
       definirFoyerPersonnes,
+      enregistrerLeProfilNutrition,
       refreshProfile,
       logout,
       isLoading

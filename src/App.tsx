@@ -5,6 +5,8 @@ import { isSupabaseConfigured, isProduction } from './lib/supabase';
 import LoginForm from './components/LoginForm';
 import PasswordResetPage from './components/PasswordResetPage';
 import OnboardingModal from './components/OnboardingModal';
+import QuestionsDuPalier from './components/QuestionsDuPalier';
+import { profilRenseigne } from './lib/palierDuProfil';
 import Layout from './components/Layout';
 import Dashboard from './components/Dashboard';
 import RecipeList from './components/RecipeList';
@@ -36,6 +38,12 @@ function AppContent() {
   const [currentPage, setCurrentPage] = useState(pageDemandee && PAGES.includes(pageDemandee) ? pageDemandee : 'dashboard');
   const [showPasswordReset, setShowPasswordReset] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  /*
+    Les quatre questions du Palier, posées aux clientes dont le profil est
+    resté vide. Un état séparé de `showOnboarding` : ce ne sont pas les
+    mêmes clientes, ni les mêmes questions. Voir `QuestionsDuPalier`.
+  */
+  const [questionsDuPalier, setQuestionsDuPalier] = useState(false);
 
   /*
     La visite guidée.
@@ -106,6 +114,25 @@ function AppContent() {
     }
   }, [user]);
 
+  /*
+    ET SI L'ACCUEIL EST DÉJÀ PASSÉ MAIS QUE LE PROFIL EST VIDE ?
+
+    C'est le cas de 171 clientes sur 207 au 18 décembre 2026. L'accueil est
+    marqué fait, les quatre champs du Palier sont vides, et l'application
+    leur sert les quantités du Palier le plus bas par un hasard de calcul.
+    `OnboardingModal` ne se déclenchera jamais pour elles : il regarde
+    `isOnboardingComplete`, qui est vrai.
+
+    On regarde donc le profil lui-même, pas le drapeau. Une thérapeute ou
+    une admin n'a pas de Palier à avoir : on ne leur demande rien.
+  */
+  React.useEffect(() => {
+    const cliente = user?.role !== 'admin' && user?.role !== 'therapeute';
+    setQuestionsDuPalier(
+      Boolean(user) && cliente && !showOnboarding && !profilRenseigne(user?.profile),
+    );
+  }, [user, showOnboarding]);
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-gray-100 flex items-center justify-center">
@@ -140,6 +167,18 @@ function AppContent() {
   */
   if (verrouiller(VERROU_ACCES, acces)) {
     return <AccesTermine etat={acces ?? null} />;
+  }
+
+  /*
+    Les quatre questions, avant toute page. Pas de bouton pour passer, et
+    rien derrière à aller chercher en changeant `?page=` : c'est un écran
+    plein, pas une fenêtre posée sur l'application.
+
+    Après le verrou, parce qu'une cliente dont l'accès est terminé n'a
+    aucune raison de remplir quoi que ce soit.
+  */
+  if (questionsDuPalier) {
+    return <QuestionsDuPalier onFini={() => setQuestionsDuPalier(false)} />;
   }
 
   const handleOnboardingComplete = async (data: any) => {
