@@ -18,6 +18,7 @@
     "test:visite": "node tests/visite/run.mjs",
     "test:acces": "node tests/acces/run.mjs",
     "test:abonnement": "node tests/abonnement/webhook.mjs",
+    "test:scan": "node tests/scan-photo/run.mjs",
     "apercu:verrou": "vite --config tests/apercu/vite.config.mjs"
   },
   "dependencies": {

@@ -23,6 +23,15 @@ interface AnalysisResult {
   totalProtein: number;
   totalCarbs: number;
   totalFat: number;
+  /*
+    L'analyse a-t-elle LU une étiquette, ou deviné à l'œil ?
+
+    C'est la différence entre « 94 kcal, c'est écrit sur le pot » et « environ
+    94 kcal, à vue de nez ». Les deux s'affichent avec les mêmes chiffres et
+    la même assurance ; sans le dire, la cliente ne peut pas savoir lequel des
+    deux elle regarde.
+  */
+  etiquetteLue?: boolean;
   notes?: string;
 }
 
@@ -34,7 +43,8 @@ interface SavedAnalysis {
   total_protein: number;
   total_carbs: number;
   total_fat: number;
-  image_url: string;
+  /** Vidée en base le 18 décembre 2026 ; l'application n'écrit ni ne lit plus rien ici. */
+  image_url?: string;
   created_at: string;
 }
 
@@ -46,6 +56,13 @@ export default function FoodAnalysis() {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  /*
+    Ce qu'il lui reste aujourd'hui. Null tant qu'elle n'a rien analysé : la
+    cliente ne peut pas lire le compteur elle-même (la table n'a aucune
+    politique de lecture, c'est ce qui l'empêche de se redonner des scans),
+    donc c'est la fonction qui le lui dit dans sa réponse.
+  */
+  const [restants, setRestants] = useState<number | null>(null);
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -87,6 +104,43 @@ export default function FoodAnalysis() {
     reader.readAsDataURL(file);
   };
 
+  /*
+    RÉDUIRE LA PHOTO AVANT DE L'ENVOYER.
+
+    C'est le seul levier de coût qui ne repose sur aucun pari. OpenAI découpe
+    l'image en tuiles facturées une à une : une photo d'iPhone de 12 Mpx en
+    produit une quantité, la même scène en 1024 px en produit une poignée.
+    Changer de modèle, non : les mesures de 2026 montrent que les modèles
+    « mini » facturent les images avec un multiplicateur de jetons bien plus
+    élevé, et qu'une même photo peut y coûter PLUS cher.
+
+    1024 px, et pas moins : il faut pouvoir lire une étiquette au dos d'un
+    paquet. C'est tout l'intérêt du scan au magasin.
+  */
+  const reduire = (fichier: File, cote = 1024): Promise<{ base64: string; mimeType: string }> =>
+    new Promise((resoudre, rejeter) => {
+      const url = URL.createObjectURL(fichier);
+      /* `document.createElement` et non `new Image()` : ce fichier importe
+         déjà une icône nommée `Image`, qui prendrait le pas sur celle du
+         navigateur. */
+      const img = document.createElement('img');
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const facteur = Math.min(1, cote / Math.max(img.width, img.height));
+        const l = Math.round(img.width * facteur);
+        const h = Math.round(img.height * facteur);
+        const toile = document.createElement('canvas');
+        toile.width = l; toile.height = h;
+        const ctx = toile.getContext('2d');
+        if (!ctx) { rejeter(new Error('canvas indisponible')); return; }
+        ctx.drawImage(img, 0, 0, l, h);
+        const donnees = toile.toDataURL('image/jpeg', 0.82);
+        resoudre({ base64: donnees.split(',')[1], mimeType: 'image/jpeg' });
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); rejeter(new Error('image illisible')); };
+      img.src = url;
+    });
+
   const handleAnalyze = async () => {
     if (!imageFile || !imagePreview) return;
     setIsAnalyzing(true);
@@ -95,9 +149,8 @@ export default function FoodAnalysis() {
     setSavedSuccess(false);
 
     try {
-      // Extract base64 from data URL
-      const base64 = imagePreview.split(',')[1];
-      const mimeType = imageFile.type || 'image/jpeg';
+      /* La photo réduite part ; l'originale ne quitte pas le téléphone. */
+      const { base64, mimeType } = await reduire(imageFile);
 
       const { data: { session } } = await supabase.auth.getSession();
       const token = session?.access_token;
@@ -114,13 +167,30 @@ export default function FoodAnalysis() {
 
       const data = await response.json();
 
-      if (!response.ok) {
-        throw new Error(data.error || 'Erreur lors de l\'analyse');
+      /*
+        Les erreurs de la fonction ne sont plus des codes jetés à l'écran.
+        « quota-du-jour » n'est pas une panne : c'est une règle, et elle se
+        dit en français. Le compteur se met à jour même dans ce cas-là, pour
+        que la cliente comprenne pourquoi le bouton ne répond plus.
+      */
+      if (response.status === 429) {
+        setRestants(0);
+        throw new Error(data.message || 'Vous avez utilisé vos analyses du jour. Elles reviennent demain.');
       }
 
-      if (data.error) {
-        throw new Error(data.error);
+      if (!response.ok || data.error) {
+        const messages: Record<string, string> = {
+          'pas-une-cliente': 'Reconnectez-vous pour utiliser l\'analyse.',
+          'jeton-absent': 'Reconnectez-vous pour utiliser l\'analyse.',
+          'image-absente': 'Choisissez une photo avant de lancer l\'analyse.',
+          'analyse-indisponible': 'L\'analyse est momentanément indisponible. Réessayez dans un instant.',
+          'analyse-vide': 'L\'analyse n\'a rien renvoyé. Réessayez avec une photo plus nette.',
+          'reponse-illisible': 'L\'analyse n\'a rien renvoyé d\'exploitable. Réessayez avec une photo plus nette.',
+        };
+        throw new Error(messages[data.error] || data.message || 'Erreur lors de l\'analyse');
       }
+
+      if (typeof data.restants === 'number') setRestants(data.restants);
 
       // Normalisation défensive : un JSON incomplet ne doit jamais faire planter l'affichage.
       const num = (v: unknown): number => {
@@ -144,6 +214,7 @@ export default function FoodAnalysis() {
         totalProtein: data?.totalProtein !== undefined ? num(data.totalProtein) : foods.reduce((s, f) => s + f.protein, 0),
         totalCarbs: data?.totalCarbs !== undefined ? num(data.totalCarbs) : foods.reduce((s, f) => s + f.carbs, 0),
         totalFat: data?.totalFat !== undefined ? num(data.totalFat) : foods.reduce((s, f) => s + f.fat, 0),
+        etiquetteLue: data?.etiquetteLue === true,
         notes: typeof data?.notes === 'string' ? data.notes : undefined,
       };
       setResult(normalized);
@@ -158,9 +229,21 @@ export default function FoodAnalysis() {
     if (!result || !user) return;
     setIsSaving(true);
     try {
+      /*
+        LA PHOTO N'EST PLUS ENREGISTRÉE.
+
+        `image_url` ne contenait pas une adresse mais la photo elle-même, en
+        base64, dans une colonne texte : 4 Mo de texte pour une photo de 3 Mo,
+        et ce sont des photos de clientes d'un parcours de santé.
+
+        Jonathan, le 18 décembre 2026 : « on peut jeter les photos, c'est
+        juste quand la cliente est au magasin ou au marché et veut se faire
+        une idée des calories du produit ». Une question posée devant un
+        rayon n'a pas besoin de survivre à la réponse. On garde le résultat,
+        pas l'image.
+      */
       const { error: err } = await supabase.from('food_analyses').insert({
         user_id: user.id,
-        image_url: imagePreview || '',
         foods: result.foods,
         total_calories: Math.round(result.totalCalories),
         total_protein: result.totalProtein,
@@ -201,8 +284,37 @@ export default function FoodAnalysis() {
       <div>
         <h1 className="titre-1">Analyse calorique <b>par photo</b></h1>
         <p className="text-gray-500 mt-1 text-sm">
-          Photographiez votre repas pour obtenir une estimation nutritionnelle instantanee par IA.
+          Au magasin, au marché ou devant votre assiette : photographiez, et
+          obtenez un ordre de grandeur.
         </p>
+      </div>
+
+      {/*
+        LA PHRASE QUE FLORA A DEMANDÉE (§3.6).
+
+        Une estimation affichée à la calorie près se lit comme une mesure. Ces
+        chiffres sont produits par une IA qui regarde une photo : devant une
+        étiquette elle lit, devant une assiette elle devine. Le dire une fois,
+        au-dessus, vaut mieux que de le faire deviner.
+
+        Elle n'est pas discrète, et c'est voulu : c'est le seul endroit de
+        l'application où un chiffre affiché n'a pas été calculé à partir d'un
+        aliment pesé.
+      */}
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+        <p className="text-sm leading-6 text-amber-900">
+          <b>C'est une estimation, pas une mesure.</b> L'analyse lit l'étiquette
+          quand elle est visible ; sinon elle évalue à l'œil, et elle peut se
+          tromper. Fiez-vous à l'emballage quand il y en a un, et gardez ces
+          chiffres comme un ordre de grandeur — pas comme une pesée.
+        </p>
+        {restants !== null && (
+          <p className="mt-2 text-xs font-medium text-amber-800">
+            {restants === 0
+              ? 'Vous avez utilisé vos analyses du jour. Elles reviennent demain.'
+              : `Il vous reste ${restants} ${restants > 1 ? 'analyses' : 'analyse'} aujourd'hui.`}
+          </p>
+        )}
       </div>
 
       {/* Tabs */}
@@ -344,6 +456,18 @@ export default function FoodAnalysis() {
               <div className="bg-degrade-profond px-6 py-4">
                 <p className="text-green-100 text-xs font-medium uppercase tracking-wide">Analyse du repas</p>
                 <h2 className="text-white text-xl font-bold mt-0.5">{result.mealName}</h2>
+                {/*
+                  D'où viennent les chiffres. « 94 kcal, c'est écrit sur le
+                  pot » et « environ 94 kcal, à vue de nez » s'affichent de la
+                  même façon et avec la même assurance. Sans cette ligne, la
+                  cliente ne peut pas savoir lequel des deux elle regarde —
+                  et c'est précisément ce qui décide si elle doit s'y fier.
+                */}
+                <p className="mt-1.5 text-xs text-green-100">
+                  {result.etiquetteLue
+                    ? '✓ Valeurs lues sur l\'étiquette du produit'
+                    : '≈ Valeurs estimées à l\'œil, sans étiquette lisible'}
+                </p>
               </div>
 
               {/* Macro totals */}
@@ -512,13 +636,11 @@ function HistoryCard({
   return (
     <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
       <div className="flex items-center gap-4 p-4">
-        {item.image_url && (
-          <img
-            src={item.image_url}
-            alt={item.meal_name}
-            className="w-16 h-16 rounded-xl object-cover flex-shrink-0"
-          />
-        )}
+        {/*
+          Plus de vignette : les photos ne sont plus conservées, et celles qui
+          l'avaient été ont été effacées le 18 décembre 2026. Le texte prend
+          toute la largeur plutôt que de laisser un carré vide.
+        */}
         <div className="flex-1 min-w-0">
           <p className="font-semibold text-gray-800 truncate">{item.meal_name}</p>
           <div className="flex items-center gap-1.5 text-xs text-gray-400 mt-0.5">
