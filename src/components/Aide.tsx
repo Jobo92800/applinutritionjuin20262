@@ -149,7 +149,7 @@ export default function Aide({ onPageChange, onDemarrerVisite }: Props) {
     },
     {
       id: 'suivi', icone: TrendingUp, titre: 'Suivi — poids, objectifs de la semaine, badges',
-      resume: 'Votre courbe, vos quatre cases du jour, votre série.',
+      resume: 'Votre courbe, vos trois cases du jour, votre série.',
       page: 'progress',
       contenu: (
         <div className="space-y-4">
