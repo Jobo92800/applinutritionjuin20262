@@ -292,14 +292,18 @@ const AVAILABLE_BADGES: Badge[] = [
     color: 'bg-blue-100 text-blue-800',
     condition: 'water_7_days'
   },
-  {
-    id: 'supplement_champion',
-    name: 'Champion des Compléments',
-    description: 'Compléments pris tous les jours de la semaine',
-    icon: '💊',
-    color: 'bg-green-100 text-green-800',
-    condition: 'supplements_7_days'
-  },
+  /*
+    LE BADGE « CHAMPION DES COMPLÉMENTS » A ÉTÉ RETIRÉ le 18 décembre 2026.
+
+    MAbeautyplus ne recommande aucun complément alimentaire. L'application
+    en décernait pourtant un badge, ce qui revenait à féliciter une cliente
+    d'en prendre tous les jours — une recommandation déguisée en
+    récompense, et la plus difficile à repérer.
+
+    Les lignes déjà gagnées restent dans `user_badges` : elles ne
+    s'afficheront plus, faute de définition ici. Les effacer n'apporterait
+    rien et retirerait quelque chose à quelqu'un.
+  */
   {
     id: 'chef_at_home',
     name: 'Chef à Domicile',
@@ -335,14 +339,18 @@ const AVAILABLE_BADGES: Badge[] = [
 ];
 
 const DEMO_WEEKLY_GOALS: WeeklyGoal[] = [
-  {
-    id: 'supplements',
-    title: 'Compléments alimentaires',
-    description: 'Ai-je bien pris mes compléments ce matin ?',
-    type: 'daily',
-    icon: '💊',
-    color: 'bg-blue-100 text-blue-800'
-  },
+  /*
+    L'OBJECTIF QUOTIDIEN « COMPLÉMENTS ALIMENTAIRES » A ÉTÉ RETIRÉ le
+    18 décembre 2026, décision de Flora.
+
+    « Ai-je bien pris mes compléments ce matin ? » n'est pas une question
+    neutre : elle suppose qu'il y en a à prendre, tous les matins. Posée
+    chaque jour à une cliente, elle vaut conseil.
+
+    Il reste donc TROIS cases quotidiennes. La « Semaine Parfaite » en
+    devient plus facile à obtenir — c'est voulu, et c'est le bon sens : on
+    ne va pas garder une case impossible pour que le badge reste rare.
+  */
   {
     id: 'water',
     title: 'Hydratation',

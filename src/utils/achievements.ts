@@ -130,7 +130,6 @@ export function computeEarnedBadgeIds(
     if (everyDailyComplete && everyWeeklyComplete) earned.add('perfect_week');
 
     if (fullWeek(progress, 'water')) earned.add('hydration_master');
-    if (fullWeek(progress, 'supplements')) earned.add('supplement_champion');
     if (fullWeek(progress, 'homecooking')) earned.add('chef_at_home');
     if (progress.goals?.['podcast']?.weeklyCompleted === true) earned.add('podcast_listener');
   });

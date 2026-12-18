@@ -158,7 +158,7 @@ export default function Aide({ onPageChange, onDemarrerVisite }: Props) {
             <>La courbe et l'IMC se mettent à jour. Une entrée se modifie ou se supprime avec les deux icônes à droite dans l'historique.</>,
           ]} />
           <p className="text-[15px] leading-7 text-gray-700">Les pesées et mensurations faites <b>au centre</b> apparaissent aussi sur la courbe, marquées « Pesée au centre » : elles viennent de votre thérapeute et ne se modifient pas ici. Sur la courbe, un <b>point plein</b> est une pesée faite au centre, un <b>point creux</b> une pesée que vous avez saisie. La ligne rouge en pointillé est votre objectif de poids (réglable dans Compte).</p>
-          <p className="text-[15px] leading-7 text-gray-700"><b>Les objectifs de la semaine</b> : quatre questions, une case par jour — compléments alimentaires, hydratation (2 litres), audio de la semaine, cuisine maison. Une journée où tout est coché fait avancer votre <b>série</b>, et les badges se gagnent avec la régularité : Semaine Parfaite, Maître de l'Hydratation, Champion des Compléments, Chef à Domicile, Auditeur Assidu, Série de 7 jours, Série de 30 jours.</p>
+          <p className="text-[15px] leading-7 text-gray-700"><b>Les objectifs de la semaine</b> : trois questions, une case par jour — hydratation, audio de la semaine, cuisine maison. Une journée où tout est coché fait avancer votre <b>série</b>, et les badges se gagnent avec la régularité : Semaine Parfaite, Maître de l'Hydratation, Chef à Domicile, Auditeur Assidu, Série de 7 jours, Série de 30 jours.</p>
           <Astuce enfants={<><b>0,5 à 1 kg par semaine</b>, c'est une perte saine et durable. Regardez la direction, pas la vitesse.</>} />
         </div>
       ),
@@ -240,7 +240,7 @@ export default function Aide({ onPageChange, onDemarrerVisite }: Props) {
           <Etapes enfants={[
             <><b>Un jour fixe, votre pesée</b>, le matin à jeun. Notez-la dans Suivi ; celles du centre s'ajoutent toutes seules.</>,
             <><b>Une étape audio par semaine</b>, dans Mon parcours, puis sa fiche récap.</>,
-            <><b>Chaque jour, quatre cases</b> dans Suivi : compléments, hydratation, audio, cuisine maison.</>,
+            <><b>Chaque jour, trois cases</b> dans Suivi : hydratation, audio, cuisine maison.</>,
           ]} />
         </div>
       </div>
