@@ -16,7 +16,7 @@ import { useState } from 'react';
 import { X, Save, AlertTriangle, ExternalLink, Lock, Upload } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 import { Recipe } from '../types';
-import { PALIERS, Palier, CALORIES_DU_PALIER, contenuDuPalier } from '../lib/palier';
+import { PALIERS, Palier, CALORIES_DU_PALIER, contenuDuPalier, estVersionUnique, paliersPresents } from '../lib/palier';
 
 interface Props {
   recipe: Recipe;
@@ -68,6 +68,9 @@ export default function RecetteV2Modal({ recipe, isOpen, onClose }: Props) {
   if (!isOpen) return null;
 
   const contenu = contenuDuPalier(recipe.tiers, palier);
+
+  /* Une seule version déclarée ? L'écran de relecture doit le dire. */
+  const versionUnique = estVersionUnique(recipe.tiers);
   const n = contenu.nutrition;
   const controle = recipe.controle || {};
   const alertes = [
@@ -121,10 +124,31 @@ export default function RecetteV2Modal({ recipe, isOpen, onClose }: Props) {
           <section>
             <h3 className="font-semibold text-gray-800 mb-1">Ce que voit la cliente</h3>
             <p className="text-sm text-gray-600 mb-3">
-              Choisissez un Palier : la recette s'affiche exactement comme pour une
-              cliente de ce Palier-là.
+              {versionUnique
+                ? 'Cette recette n\'a qu\'une version : toutes les clientes voient exactement ces quantités, quel que soit leur Palier.'
+                : 'Choisissez un Palier : la recette s\'affiche exactement comme pour une cliente de ce Palier-là.'}
             </p>
 
+            {/*
+              VERSION UNIQUE : UN SEUL BOUTON, ET IL NE SE CLIQUE PAS.
+
+              Afficher les quatre avec le même nombre de calories laisserait
+              croire à Flora que la recette est déclinée alors qu'elle ne l'est
+              pas. C'est l'écran de relecture : il doit montrer l'état réel de
+              la recette, pas un état plausible.
+            */}
+            {versionUnique && (
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-4 py-2 text-sm text-gray-700">
+                <span className="font-semibold">Version unique</span>
+                <span className="text-xs text-gray-500">
+                  {Math.round(contenuDuPalier(recipe.tiers, palier).nutrition.kcal)} kcal
+                  {' · déclarée en '}
+                  {paliersPresents(recipe.tiers).join(', ')}
+                </span>
+              </div>
+            )}
+
+            {!versionUnique && (
             <div className="flex flex-wrap gap-2 mb-4">
               {PALIERS.map((p) => {
                 const kcal = Math.round(contenuDuPalier(recipe.tiers, p).nutrition.kcal);
@@ -148,6 +172,7 @@ export default function RecetteV2Modal({ recipe, isOpen, onClose }: Props) {
                 );
               })}
             </div>
+            )}
 
             {/* Les 8 valeurs */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-gray-200 rounded-xl overflow-hidden border border-gray-200 mb-4">

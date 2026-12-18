@@ -9,7 +9,7 @@
   cliente voie des trous dans les anciennes recettes.
 */
 import { Recipe } from '../types';
-import { contenuDuPalier } from '../lib/palier';
+import { contenuDuPalier, estVersionUnique } from '../lib/palier';
 
 interface Props {
   recipe: Recipe;
@@ -34,9 +34,18 @@ export function NutritionComplete({ recipe }: Props) {
   return (
     <div className="mt-6">
       <h3 className="font-semibold text-gray-800 mb-1">Pour une portion</h3>
+      {/*
+        « DE VOTRE PALIER » NE VAUT QUE SI LA RECETTE EST DÉCLINÉE.
+
+        Sur une recette à version unique, la phrase laisserait croire que ces
+        huit valeurs ont été calculées pour cette cliente-là. Elles l'ont été
+        pour tout le monde. Repéré à l'aperçu, pas dans le code : lire la
+        phrase à l'écran, sous les bons chiffres, est ce qui la trahit.
+      */}
       <p className="text-xs text-gray-500 mb-3">
-        Valeurs calculées à partir de la table Ciqual 2025, sur le poids des
-        ingrédients de votre Palier.
+        {estVersionUnique(recipe.tiers)
+          ? 'Valeurs calculées à partir de la table Ciqual 2025, sur le poids des ingrédients de cette recette — la même pour tous les Paliers.'
+          : 'Valeurs calculées à partir de la table Ciqual 2025, sur le poids des ingrédients de votre Palier.'}
       </p>
       <dl className="divide-y divide-gray-100 rounded-lg border border-gray-200 overflow-hidden">
         {lignes.map(([nom, valeur, fort]) => (
@@ -134,6 +143,26 @@ export function Partenaires({ recipe }: Props) {
  */
 export function BadgePalier({ recipe }: Props) {
   if (recipe.format !== 'v2' || !recipe.palierAffiche) return null;
+
+  /*
+    UNE SEULE VERSION : LE BADGE NE PEUT PAS DIRE « PALIER 2 ».
+
+    Il affirmerait, infobulle comprise, que les quantités ont été ajustées aux
+    besoins de cette cliente-là. Sur une recette à version unique, elles ne
+    l'ont pas été — c'est la même part pour tout le monde. Un badge qui ment
+    est plus coûteux qu'un badge absent : il se croit, et il ne se vérifie pas.
+  */
+  if (estVersionUnique(recipe.tiers)) {
+    return (
+      <span
+        className="inline-flex items-center rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-600"
+        title="Les quantités de cette recette sont les mêmes pour tous les Paliers."
+      >
+        Version unique
+      </span>
+    );
+  }
+
   return (
     <span
       className="inline-flex items-center rounded-full bg-marine-50 px-3 py-1 text-xs font-medium text-marine-700"

@@ -13,7 +13,8 @@ authentifiée peut écrire dans `recipes`. Passer par un script laisse la main
 à Jonathan, garde une trace de ce qui est entré, et permet de relire avant.
 
 **Rien n'est écrit tant que la recette n'est pas vérifiée.** Le script
-applique les règles du template : les 4 Paliers, les listes fermées, le
+applique les règles du template : les Paliers (quatre, ou un seul pour une
+recette qu'on ne peut pas décliner), les listes fermées, le
 contrôle des macros, l'écart à la cible, et surtout l'existence de chaque
 code Ciqual dans la table. Une recette fausse ne produit pas de SQL — c'est
 tout l'intérêt par rapport à une saisie à la main.
@@ -137,11 +138,27 @@ def verifier(recette, ciqual, numero):
     if f.get('time') and f['time'] != attendu:
         mal('temps « %s » alors que %d min donnent « %s »' % (f['time'], total, attendu))
 
-    # Les 4 Paliers.
+    # Les Paliers : QUATRE, OU UN SEUL.
+    #
+    # Décision de Flora du 14 décembre 2026 : on ne décline en quatre versions
+    # que si les proportions restent cohérentes. Un dessert, une pâtisserie,
+    # n'en ont souvent qu'une — doubler le sucre d'un moelleux ne fait pas un
+    # moelleux deux fois plus gros, ça fait un moelleux raté.
+    #
+    # DEUX OU TROIS PALIERS RESTENT REFUSÉS, et c'est volontaire. Ce n'est pas
+    # un choix, c'est un oubli : soit la recette se décline, soit elle ne se
+    # décline pas. Entre les deux, l'application servirait à une cliente de P4
+    # les quantités d'un autre Palier sans que rien ne le lui dise — le repli
+    # fonctionne, et c'est bien le problème : il masque l'oubli au lieu de le
+    # signaler. Mieux vaut refuser à l'import, où quelqu'un lit encore.
     tiers = recette.get('tiers') or {}
-    manquants = [p for p in PALIERS if p not in tiers]
-    if manquants:
-        mal('Paliers manquants : %s' % ', '.join(manquants))
+    presents = [p for p in PALIERS if p in tiers]
+    if not presents:
+        mal('aucun Palier : il en faut quatre, ou un seul')
+    elif len(presents) not in (1, 4):
+        mal('%d Paliers (%s) : il en faut quatre, ou un seul — '
+            'deux ou trois, c\'est un oubli, pas une version unique'
+            % (len(presents), ', '.join(presents)))
 
     for p in PALIERS:
         bloc = tiers.get(p)

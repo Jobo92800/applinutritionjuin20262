@@ -15,6 +15,7 @@ import {
   CALORIES_DU_PALIER, PALIER_PAR_DEFAUT,
   palierLePlusProche, palierDeLaCliente,
   contenuDuPalier, nutritionHeritee, ingredientsHerites,
+  estVersionUnique, paliersPresents,
 } from '../../src/lib/palier.ts';
 import {
   caloriesJournalieres, palierDeduit, palierDuProfil, profilRenseigne,
@@ -201,6 +202,75 @@ for (const recette of essais) {
       ecart <= 0.05, `${(ecart * 100).toFixed(1)} %`);
   }
 }
+
+/* --- N. la recette à version unique (Flora, 14 décembre 2026, §6.5) ------ */
+/*
+  On ne décline en quatre Paliers que si les proportions restent cohérentes.
+  Un dessert, une pâtisserie, n'en ont souvent qu'une — doubler le sucre d'un
+  moelleux ne fait pas un moelleux deux fois plus gros, ça fait un moelleux
+  raté. L'application doit accepter cette recette-là.
+*/
+const UNE_SEULE = { P2: { ingredients: [], nutrition: { kcal: 320, protein: 6, carbs: 40, sugars: 22, fat: 14, saturates: 5, fibre: 3, salt: 0.2 } } };
+const LES_QUATRE = veloute.tiers;
+
+p('une recette à un seul Palier est reconnue comme version unique',
+  estVersionUnique(UNE_SEULE) === true);
+p('une recette déclinée en quatre ne l\'est pas',
+  estVersionUnique(LES_QUATRE) === false);
+p('ni une recette sans Paliers du tout',
+  estVersionUnique(undefined) === false && estVersionUnique({}) === false);
+p('les Paliers présents sont rendus dans l\'ordre',
+  JSON.stringify(paliersPresents(UNE_SEULE)) === '["P2"]');
+
+/*
+  LE CŒUR DU POINT : quelle que soit la cliente, elle voit la seule version
+  qui existe. Si ce repli lâchait, une cliente de P1 ouvrirait un écran vide.
+*/
+for (const palier of ['P1', 'P2', 'P3', 'P4']) {
+  p(`une cliente de ${palier} voit la version unique, pas un écran vide`,
+    contenuDuPalier(UNE_SEULE, palier).nutrition.kcal === 320);
+}
+
+/*
+  ET DEUX OU TROIS PALIERS RESTENT REFUSÉS À L'IMPORT. Ce n'est pas un choix,
+  c'est un oubli : une cliente de P4 recevrait les quantités d'un autre Palier
+  sans que rien ne le lui dise, parce que le repli fonctionne — et c'est bien
+  le problème, il masque l'oubli au lieu de le signaler.
+*/
+const importeur = readFileSync(join(ICI, '../../docs/recettes/importer-recettes.py'), 'utf8');
+p('l\'import exige quatre Paliers ou un seul',
+  /len\(presents\) not in \(1, 4\)/.test(importeur));
+p('et refuse une recette sans aucun Palier',
+  /if not presents:/.test(importeur));
+
+/*
+  LA BASE DIT LA MÊME CHOSE. Si la migration et le script divergeaient, une
+  recette passerait l'un et serait refusée par l'autre, sans que personne
+  comprenne pourquoi.
+*/
+const migration = readFileSync(join(ICI, '../../supabase/migrations/20261218000000_recette_version_unique.sql'), 'utf8');
+p('la base aussi accepte une version unique et refuse deux ou trois Paliers',
+  /in \(1, 4\)/.test(migration));
+
+/*
+  CE QUE LES ÉCRANS NE DOIVENT PLUS AFFIRMER. Sur une recette à version
+  unique, le badge « Palier 2 » et sa pastille « Adaptée à vos besoins »
+  diraient que les quantités ont été ajustées pour cette cliente-là. Elles ne
+  l'ont pas été. Un badge qui ment se croit, et ne se vérifie pas.
+*/
+const badge = readFileSync(join(ICI, '../../src/components/RecetteV2.tsx'), 'utf8');
+p('le badge dit « Version unique » au lieu d\'un numéro de Palier',
+  /estVersionUnique\(recipe\.tiers\)/.test(badge) && /Version unique/.test(badge));
+
+const ecranCliente = readFileSync(join(ICI, '../../src/components/RecipeModal.tsx'), 'utf8');
+p('l\'écran de la cliente ne propose pas quatre cartes identiques',
+  /\{!versionUnique && \(/.test(ecranCliente));
+p('et lui dit que les quantités sont les mêmes pour tout le monde',
+  /les mêmes pour tout le monde/.test(ecranCliente));
+
+const ecranFlora = readFileSync(join(ICI, '../../src/components/RecetteV2Modal.tsx'), 'utf8');
+p('l\'écran de relecture montre l\'état réel de la recette',
+  /versionUnique/.test(ecranFlora) && /Version unique/.test(ecranFlora));
 
 /* --- résultat ----------------------------------------------------------- */
 

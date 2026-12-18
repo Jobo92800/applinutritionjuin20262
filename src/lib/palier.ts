@@ -125,11 +125,40 @@ const NUTRITION_VIDE: NutritionPalier = {
 };
 
 /**
+ * Les Paliers qu'une recette porte vraiment, dans l'ordre.
+ *
+ * Décision de Flora du 14 décembre 2026 : on ne décline en quatre versions
+ * que si les proportions restent cohérentes. Un dessert, une pâtisserie,
+ * n'en ont souvent qu'une — doubler le sucre d'un moelleux ne fait pas un
+ * moelleux deux fois plus gros, ça fait un moelleux raté.
+ */
+export function paliersPresents(paliers: Paliers | null | undefined): Palier[] {
+  return PALIERS.filter((p) => Boolean(paliers?.[p]));
+}
+
+/**
+ * La recette n'a-t-elle qu'une version ?
+ *
+ * C'est ce que les écrans doivent savoir AVANT de dessiner quoi que ce soit.
+ * Sans cette question, une recette à version unique s'affiche avec quatre
+ * cartes identiques, le même nombre de calories répété quatre fois, et la
+ * pastille « Adaptée à vos besoins » sur l'une d'elles. La cliente lit alors
+ * que l'application a ajusté les quantités pour elle. C'est faux, et c'est
+ * pire que de ne rien dire.
+ */
+export function estVersionUnique(paliers: Paliers | null | undefined): boolean {
+  return paliersPresents(paliers).length === 1;
+}
+
+/**
  * Le contenu d'un Palier, avec repli.
  *
- * Une recette v2 est censée porter ses 4 Paliers — la base le vérifie. Mais
- * une donnée abîmée ne doit pas rendre un écran blanc : à défaut, on prend le
- * premier Palier disponible plutôt que rien.
+ * LE REPLI N'EST PLUS UN FILET DE SÉCURITÉ, c'est un chemin prévu. Une
+ * recette à version unique ne porte qu'un Palier : quelle que soit la
+ * cliente, c'est cette version-là qu'elle doit voir, et non un écran vide.
+ *
+ * Il sert toujours de filet par ailleurs : une donnée abîmée vaut mieux
+ * affichée que perdue.
  */
 export function contenuDuPalier(paliers: Paliers | null | undefined, palier: Palier): ContenuPalier {
   const voulu = paliers?.[palier];

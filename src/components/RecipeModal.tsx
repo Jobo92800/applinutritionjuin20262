@@ -8,7 +8,7 @@ import { cibleDuRepas, versionLaPlusProche, choixUtile, type VersionRecette } fr
 import { NutritionComplete, TextesRecette, Partenaires, BadgePalier } from './RecetteV2';
 import {
   PALIERS, Palier, CALORIES_DU_PALIER,
-  contenuDuPalier, nutritionHeritee, ingredientsHerites,
+  contenuDuPalier, nutritionHeritee, ingredientsHerites, estVersionUnique,
 } from '../lib/palier';
 
 interface RecipeModalProps {
@@ -83,6 +83,12 @@ export default function RecipeModal({ recipe, isOpen, onClose, repas }: RecipeMo
   const sonPalier = recipe.palierAffiche;
   const palierVu: Palier | undefined = palierChoisi || sonPalier;
   const estV2 = recipe.format === 'v2' && !!palierVu;
+
+  /*
+    La recette n'a-t-elle qu'une version ? Question posée AVANT de dessiner :
+    elle change le bloc des quantités et le badge, pas seulement un texte.
+  */
+  const versionUnique = estVersionUnique(recipe.tiers);
 
   // Utiliser le Palier regardé (v2), la variante sélectionnée (v1), ou la recette telle quelle
   const currentRecipe = estV2
@@ -216,11 +222,30 @@ export default function RecipeModal({ recipe, isOpen, onClose, repas }: RecipeMo
                     Les quantités
                   </h2>
                   <p className="text-sm text-gray-600">
-                    Votre Palier est présélectionné. Les autres sont là si vous
-                    cuisinez pour quelqu'un dont les besoins diffèrent des vôtres.
+                    {versionUnique
+                      ? 'Cette recette n\'a qu\'une version : les quantités sont les mêmes pour tout le monde.'
+                      : 'Votre Palier est présélectionné. Les autres sont là si vous cuisinez pour quelqu\'un dont les besoins diffèrent des vôtres.'}
                   </p>
                 </div>
 
+                {/*
+                  UNE SEULE VERSION : AUCUNE CARTE, AUCUN CHOIX.
+
+                  Dessiner les quatre cartes ici afficherait quatre fois le même
+                  nombre de calories, dont une portant « Adaptée à vos besoins ».
+                  La cliente lirait que l'application a ajusté les quantités pour
+                  elle. C'est faux. Mieux vaut une phrase qui dit la vérité
+                  qu'une interface qui fait semblant de proposer un choix.
+                */}
+                {versionUnique && (
+                  <p className="text-sm text-gray-700">
+                    Elle convient à tous les Paliers telle quelle — c'est souvent le
+                    cas des desserts et des pâtisseries, qu'on ne peut pas doubler
+                    sans les abîmer.
+                  </p>
+                )}
+
+                {!versionUnique && (
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                   {PALIERS.map((p) => {
                     const kcal = Math.round(contenuDuPalier(recipe.tiers, p).nutrition.kcal);
@@ -250,8 +275,9 @@ export default function RecipeModal({ recipe, isOpen, onClose, repas }: RecipeMo
                     );
                   })}
                 </div>
+                )}
 
-                {palierChoisi && palierChoisi !== sonPalier && (
+                {!versionUnique && palierChoisi && palierChoisi !== sonPalier && (
                   <p className="mt-3 text-sm text-gray-600">
                     Vous regardez un autre Palier que le vôtre. Votre calendrier et
                     votre liste de courses gardent le vôtre.
